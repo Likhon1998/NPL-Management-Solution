@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { BarChart3 } from 'lucide-react';
 import type { RecoveryManager } from '../../types';
 import { CrudView } from '../../components/tables/CrudView';
@@ -51,8 +52,19 @@ export function RmDirectoryTab() {
   const refs = useRefs();
   const loans = useCollection('loans');
   const data = useRmData();
+  const [params, setParams] = useSearchParams();
   const [profile, setProfile] = useState<string | null>(null);
   const today = todayISO();
+
+  /* Global search / deep links: ?profile=<rmId> opens the performance drawer */
+  useEffect(() => {
+    const id = params.get('profile');
+    if (!id || !data.rms.some((r) => r.id === id)) return;
+    setProfile(id);
+    const next = new URLSearchParams(params);
+    next.delete('profile');
+    setParams(next, { replace: true });
+  }, [params, setParams, data.rms]);
   const metrics = useMemo(() => {
     const w = resolveWindow({ from: '', to: '' }, today);
     return new Map(data.rms.map((r) => [r.id, computeRmMetrics(data, [r], w.from, w.to, today, r.id)]));

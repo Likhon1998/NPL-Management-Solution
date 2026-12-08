@@ -3,7 +3,8 @@ import { CrudView } from '../../components/tables/CrudView';
 import type { Column, FilterDef } from '../../components/tables/DataTable';
 import type { FieldDef } from '../../components/forms/types';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { useCollection, useRefs } from '../../hooks/useData';
+import { useRefs } from '../../hooks/useData';
+import { useVisibleLoans } from '../../hooks/useDataScope';
 import { formatBDT } from '../../utils/format';
 import { branchOptions, toOptions } from '../../utils/options';
 
@@ -33,7 +34,7 @@ const fields: FieldDef[] = [
 
 export function CustomersTab() {
   const refs = useRefs();
-  const loans = useCollection('loans');
+  const loans = useVisibleLoans();
 
   const columns: Column<Customer>[] = [
     { key: 'name', header: 'Borrower', render: (c) => <div><div className="font-medium text-slate-800">{c.name}</div><div className="text-[11px] text-slate-500">{c.businessName}</div></div>, accessor: (c) => `${c.name} ${c.businessName}` },

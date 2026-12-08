@@ -24,7 +24,7 @@ export function CallScheduleTab() {
   const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const today = todayISO();
   const [form, setForm] = useState(false);
   const [record, setRecord] = useState<CallSchedule | null>(null);
@@ -65,16 +65,23 @@ export function CallScheduleTab() {
   return (
     <div>
       <KpiGrid>
-        <StatCard label="Calls today" value={scheduled.filter((s) => dayOf(s) === today).length} icon={PhoneCall} accent="sky" hint="scheduled for today" />
-        <StatCard label="Overdue – not made" value={scheduled.filter(late).length} icon={AlarmClock} accent={scheduled.some(late) ? 'red' : 'emerald'} />
-        <StatCard label="Next 7 days" value={scheduled.filter((s) => dayOf(s) > today && dayOf(s) <= addDays(today, 7)).length} icon={PhoneForwarded} accent="violet" />
-        <StatCard label="Completed (7 days)" value={list.filter((s) => s.status === 'Completed' && dayOf(s) >= addDays(today, -7)).length} icon={CalendarCheck} accent="emerald" hint={`${list.filter((s) => s.status === 'Missed').length} missed in total`} />
+        <StatCard label="Calls today" value={scheduled.filter((s) => dayOf(s) === today).length} icon={PhoneCall} accent="sky" hint="scheduled for today" onClick={() => setParams({ tab: 'schedule', filter: 'today' }, { replace: true })} />
+        <StatCard label="Overdue – not made" value={scheduled.filter(late).length} icon={AlarmClock} accent={scheduled.some(late) ? 'red' : 'emerald'} onClick={() => setParams({ tab: 'schedule', filter: 'overdue' }, { replace: true })} />
+        <StatCard label="Next 7 days" value={scheduled.filter((s) => dayOf(s) > today && dayOf(s) <= addDays(today, 7)).length} icon={PhoneForwarded} accent="violet" onClick={() => setParams({ tab: 'schedule', filter: 'week' }, { replace: true })} />
+        <StatCard label="Completed (7 days)" value={list.filter((s) => s.status === 'Completed' && dayOf(s) >= addDays(today, -7)).length} icon={CalendarCheck} accent="emerald" hint={`${list.filter((s) => s.status === 'Missed').length} missed in total`} onClick={() => setParams({ tab: 'schedule', filter: 'completed' }, { replace: true })} />
       </KpiGrid>
       <DataTable
+        key={params.get('filter') ?? 'scheduled'}
         data={list}
         columns={columns}
         filters={filters}
-        initialFilters={params.get('filter') === 'today' ? { timing: 'today' } : params.get('filter') === 'overdue' ? { timing: 'late' } : { status: 'Scheduled' }}
+        initialFilters={
+          params.get('filter') === 'today' ? { timing: 'today', status: 'Scheduled' }
+            : params.get('filter') === 'overdue' ? { timing: 'late', status: 'Scheduled' }
+              : params.get('filter') === 'week' ? { timing: 'week', status: 'Scheduled' }
+                : params.get('filter') === 'completed' ? { status: 'Completed' }
+                  : { status: 'Scheduled' }
+        }
         dateFilter={{ label: 'Scheduled', accessor: (s) => s.scheduledFor }}
         exportName="call_schedule"
         searchPlaceholder="Search account, borrower, RM…"

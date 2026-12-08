@@ -10,6 +10,7 @@ import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeli
 import { DetailGrid } from '../../components/modals/DetailDrawer';
 import { FormModal } from '../../components/modals/FormModal';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useCanAccessLoan } from '../../hooks/useDataScope';
 import { useToast } from '../../hooks/useToast';
 import { useConfirm } from '../../hooks/useConfirm';
 import { ageingBucket } from '../../utils/classification';
@@ -20,6 +21,7 @@ import { loanDeleteGuard, reclassify } from '../../services/loanOps';
 import { acknowledgeWarning } from '../../services/monitoringOps';
 import { allocateLoans } from '../../services/rmOps';
 import { removeRecord } from '../../services/repository';
+import { getItem } from '../../services/storage';
 import { cn } from '../../utils/cn';
 import { RecordRecoveryModal } from './RecordRecoveryModal';
 import { LoanFormModal } from './loanForm';
@@ -77,7 +79,9 @@ export function LoanDetailsPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const confirm = useConfirm();
-  const loan = refs.loans.get(loanId);
+  const allowed = useCanAccessLoan(loanId);
+  const loan = allowed ? (refs.loans.get(loanId) ?? getItem('loans', loanId)) : undefined;
+  const exists = Boolean(getItem('loans', loanId));
   const [tab, setTab] = useTabParam(TABS, 'overview');
   const [recoverFor, setRecoverFor] = useState<Loan | null>(null);
   const [formTarget, setFormTarget] = useState<Loan | null>(null);
@@ -119,11 +123,11 @@ export function LoanDetailsPage() {
     };
   }, [loanId, ptps, calls, visits, recoveries, collaterals, cases, notices, docs, settlements, writeOffs, restructurings, warnings, comm]);
 
-  if (!loan) {
+  if (!allowed || !loan) {
     return (
       <div>
-        <PageHeader title="Loan account not found" description={`No loan with id "${loanId}" exists in LocalStorage.`} />
-        <div className="card"><EmptyState title="Loan not found" message="It may have been deleted, or the link is outdated." action={<Link to="/loan-monitoring?tab=accounts" className="btn btn-primary btn-sm">Back to loan accounts</Link>} /></div>
+        <PageHeader title={exists && !allowed ? 'Access restricted' : 'Loan account not found'} description={exists && !allowed ? 'This account is not assigned to your portfolio.' : `No loan with id "${loanId}" exists in LocalStorage.`} />
+        <div className="card"><EmptyState title={exists && !allowed ? 'Not in your portfolio' : 'Loan not found'} message={exists && !allowed ? 'Recovery Managers can only open accounts assigned to them.' : 'It may have been deleted, or the link is outdated.'} action={<Link to="/loan-monitoring?tab=accounts" className="btn btn-primary btn-sm">Back to loan accounts</Link>} /></div>
       </div>
     );
   }

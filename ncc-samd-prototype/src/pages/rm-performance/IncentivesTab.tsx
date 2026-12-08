@@ -10,6 +10,8 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeline';
 import { Banner, KpiGrid, KV, Section, useAct, useCan, useConfirm, useRmData } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useDataScope } from '../../hooks/useDataScope';
+import { filterByRmId } from '../../services/dataScope';
 import { approveIncentive, calculateIncentives, getIncentiveConfig, markIncentivePaid, rejectIncentive, saveIncentiveConfig, submitIncentive } from '../../services/rmOps';
 import { addMonths, formatBDT, formatBDTCompact, formatDate, formatDateTime, formatEID, monthKey, monthLabel, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
@@ -24,7 +26,8 @@ export function IncentivesTab() {
   const act = useAct();
   const can = useCan();
   const confirm = useConfirm();
-  const incentives = useCollection('incentives');
+  const scope = useDataScope();
+  const incentives = filterByRmId(useCollection('incentives'), scope);
   const configs = useCollection('incentive_configs');
   const cfg = configs.find((c) => c.status === 'Active') ?? configs[0] ?? getIncentiveConfig();
   const today = todayISO();

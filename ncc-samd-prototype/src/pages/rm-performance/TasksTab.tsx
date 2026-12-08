@@ -96,17 +96,25 @@ export function TasksTab() {
   return (
     <div>
       <KpiGrid cols={5}>
-        <StatCard label="Open tasks" value={stat.open} hint={`${stat.progress} in progress`} icon={ListTodo} />
-        <StatCard label="Overdue" value={stat.overdue} hint="open and past due date" icon={AlarmClock} accent={stat.overdue ? 'red' : 'emerald'} />
-        <StatCard label="Due today" value={stat.dueToday} icon={Timer} accent="amber" />
-        <StatCard label="Completed this month" value={stat.done} icon={CheckCircle2} accent="emerald" />
+        <StatCard label="Open tasks" value={stat.open} hint={`${stat.progress} in progress`} icon={ListTodo} onClick={() => { const p = new URLSearchParams(params); p.set('tab', 'tasks'); p.set('filter', 'open'); setParams(p, { replace: true }); }} />
+        <StatCard label="Overdue" value={stat.overdue} hint="open and past due date" icon={AlarmClock} accent={stat.overdue ? 'red' : 'emerald'} onClick={() => { const p = new URLSearchParams(params); p.set('tab', 'tasks'); p.set('filter', 'overdue'); setParams(p, { replace: true }); }} />
+        <StatCard label="Due today" value={stat.dueToday} icon={Timer} accent="amber" onClick={() => { const p = new URLSearchParams(params); p.set('tab', 'tasks'); p.set('filter', 'today'); setParams(p, { replace: true }); }} />
+        <StatCard label="Completed this month" value={stat.done} icon={CheckCircle2} accent="emerald" onClick={() => { const p = new URLSearchParams(params); p.set('tab', 'tasks'); p.set('filter', 'completed'); setParams(p, { replace: true }); }} />
         <StatCard label="Suggested (not yet tasked)" value={suggestionCount} hint="from risk and DPD rules" icon={Lightbulb} accent="violet" onClick={() => setSuggest(true)} />
       </KpiGrid>
       <DataTable
+        key={`${params.get('filter') ?? ''}|${params.get('rm') ?? ''}`}
         data={data.tasks}
         columns={columns}
         filters={filters}
-        initialFilters={params.get('rm') ? { rm: params.get('rm')! } : params.get('filter') === 'overdue' ? { due: 'overdue' } : undefined}
+        initialFilters={
+          params.get('rm') ? { rm: params.get('rm')! }
+            : params.get('filter') === 'overdue' ? { due: 'overdue' }
+              : params.get('filter') === 'today' ? { due: 'today' }
+                : params.get('filter') === 'open' ? { status: 'Open' }
+                  : params.get('filter') === 'completed' ? { status: 'Completed' }
+                    : undefined
+        }
         exportName="rm_tasks"
         searchPlaceholder="Search task, borrower, RM…"
         searchText={(t) => `${t.title} ${refs.loanLabel(t.loanId)} ${refs.rmName(t.rmId)}`}

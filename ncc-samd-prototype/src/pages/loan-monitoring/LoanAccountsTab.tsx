@@ -1,11 +1,12 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Banknote, Eye, MoreVertical, Pencil, Plus, RefreshCw } from 'lucide-react';
 import type { Loan } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { PopoverMenu } from '../../components/common/PopoverMenu';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { useCollection, useRefs } from '../../hooks/useData';
+import { useRefs } from '../../hooks/useData';
+import { useVisibleLoans } from '../../hooks/useDataScope';
 import { useToast } from '../../hooks/useToast';
 import { cn } from '../../utils/cn';
 import { AGEING_BUCKETS, ageingBucket, CLASSIFICATIONS } from '../../utils/classification';
@@ -32,13 +33,26 @@ const BORROWER_TYPES = ['Corporate', 'SME', 'Retail', 'Cards'];
 
 /** Loan Account List – 19 columns, search by borrower / CIF / account, 7 filters, links to the loan details page. */
 export function LoanAccountsTab() {
-  const loans = useCollection('loans');
+  const loans = useVisibleLoans();
   const refs = useRefs();
   const toast = useToast();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const [view, setView] = useState<View>((VIEWS.find((v) => v.key === params.get('view'))?.key ?? 'all') as View);
   const [recoverFor, setRecoverFor] = useState<Loan | null>(null);
   const [formTarget, setFormTarget] = useState<Loan | 'new' | null>(null);
+
+  const selectView = (next: View) => {
+    setView(next);
+    const p = new URLSearchParams(params);
+    if (next === 'all') p.delete('view');
+    else p.set('view', next);
+    setParams(p, { replace: true });
+  };
+
+  useEffect(() => {
+    const fromUrl = (VIEWS.find((v) => v.key === params.get('view'))?.key ?? 'all') as View;
+    setView((cur) => (cur === fromUrl ? cur : fromUrl));
+  }, [params]);
 
   const initial = useMemo(() => {
     const m: Record<string, string> = {};
@@ -94,7 +108,7 @@ export function LoanAccountsTab() {
     <>
       <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick view">
         {VIEWS.map((v) => (
-          <button key={v.key} onClick={() => setView(v.key)} className={cn('rounded-full border px-3 py-1 text-xs font-medium transition', view === v.key ? 'border-navy-700 bg-navy-700 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-navy-400')}>
+          <button key={v.key} type="button" onClick={() => selectView(v.key)} className={cn('rounded-full border px-3 py-1 text-xs font-medium transition', view === v.key ? 'border-navy-700 bg-navy-700 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-navy-400')}>
             {v.label} <span className={cn('ml-1 text-[10px]', view === v.key ? 'text-white/80' : 'text-slate-400')}>{count(v.key)}</span>
           </button>
         ))}

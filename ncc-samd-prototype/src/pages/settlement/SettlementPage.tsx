@@ -27,9 +27,11 @@ import { BarChartCard, DonutChartCard, currencyFmt } from '../../components/char
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
 import { useCollection } from '../../hooks/useData';
+import { useDataScope, useVisibleCustomers, useVisibleLoans } from '../../hooks/useDataScope';
 import { useAuth } from '../../hooks/useAuth';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useToast } from '../../hooks/useToast';
+import { filterByLoanId } from '../../services/dataScope';
 import { getParamNumber, isLiveLoan } from '../../services/derived';
 import {
   advanceSettlementWorkflow,
@@ -63,9 +65,11 @@ const recoveryPct = (s: Pick<Settlement, 'settlementAmount' | 'finalSettlementAm
 };
 
 export function SettlementPage() {
-  const settlements = useCollection('settlements');
-  const loans = useCollection('loans');
-  const customers = useCollection('customers');
+  const scope = useDataScope();
+  const settlementsRaw = useCollection('settlements');
+  const settlements = filterByLoanId(settlementsRaw, scope);
+  const loans = useVisibleLoans();
+  const customers = useVisibleCustomers();
   const { can } = useAuth();
   const confirm = useConfirm();
   const toast = useToast();

@@ -6,6 +6,8 @@ import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { KpiGrid } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useDataScope, useVisibleCustomers, useVisibleLoans } from '../../hooks/useDataScope';
+import { filterByLoanId } from '../../services/dataScope';
 import { borrowerDirectory, type BorrowerRow } from '../../services/infoEngine';
 import { CLASSIFICATIONS } from '../../utils/classification';
 import { formatBDT, formatBDTCompact, todayISO } from '../../utils/format';
@@ -16,11 +18,15 @@ type Row = BorrowerRow & { id: string };
 export function DirectoryTab() {
   const nav = useNavigate();
   const refs = useRefs();
-  const customers = useCollection('customers');
-  const loans = useCollection('loans');
-  const documents = useCollection('documents');
-  const cases = useCollection('legal_cases');
-  const guarantors = useCollection('guarantors');
+  const scope = useDataScope();
+  const customers = useVisibleCustomers();
+  const loans = useVisibleLoans();
+  const documentsRaw = useCollection('documents');
+  const documents = scope.locked
+    ? documentsRaw.filter((d) => (d.loanId ? scope.loanIds!.has(d.loanId) : d.customerId ? scope.customerIds!.has(d.customerId) : false))
+    : documentsRaw;
+  const cases = filterByLoanId(useCollection('legal_cases'), scope);
+  const guarantors = useCollection('guarantors').filter((g) => !scope.locked || scope.customerIds!.has(g.customerId));
   const rows: Row[] = useMemo(() => borrowerDirectory({ customers, loans, documents, cases, guarantors }, todayISO()).map((r) => ({ ...r, id: r.customer.id })), [customers, loans, documents, cases, guarantors]);
   const groups = [...new Set(customers.map((c) => c.groupName).filter(Boolean) as string[])];
 

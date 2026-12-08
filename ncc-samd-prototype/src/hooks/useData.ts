@@ -1,10 +1,86 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { CollectionMap, CollectionName } from '../types';
-import { getAll, getVersion, subscribe } from '../services/storage';
+import {
+  filterAllocations,
+  filterByCustomerId,
+  filterByLoanId,
+  filterByRmId,
+  filterCustomers,
+  filterLoans,
+  filterRms,
+  resolveDataScope,
+} from '../services/dataScope';
+import { getAll, getVersion, SESSION_KEY, subscribe } from '../services/storage';
 
-/** Subscribe to a collection – re-renders whenever any record in it changes. */
+function subscribeSession(cb: () => void) {
+  window.addEventListener('ncc-session-change', cb);
+  window.addEventListener('storage', cb);
+  return () => {
+    window.removeEventListener('ncc-session-change', cb);
+    window.removeEventListener('storage', cb);
+  };
+}
+const sessionSnap = () => localStorage.getItem(SESSION_KEY);
+
+/** Apply persona isolation to collections that carry portfolio data. */
+function scopeCollection<K extends CollectionName>(name: K, rows: CollectionMap[K][]): CollectionMap[K][] {
+  const scope = resolveDataScope();
+  if (!scope.locked) return rows;
+  switch (name) {
+    case 'loans':
+      return filterLoans(rows as CollectionMap['loans'][], scope) as CollectionMap[K][];
+    case 'rms':
+      return filterRms(rows as CollectionMap['rms'][], scope) as CollectionMap[K][];
+    case 'customers':
+      return filterCustomers(rows as CollectionMap['customers'][], scope) as CollectionMap[K][];
+    case 'recoveries':
+    case 'ptps':
+    case 'calls':
+    case 'visits':
+    case 'rm_tasks':
+    case 'call_schedules':
+    case 'escalations':
+    case 'gps_logs':
+    case 'incentives':
+      return filterByRmId(rows as { rmId?: string }[], scope) as CollectionMap[K][];
+    case 'dpd_history':
+    case 'collaterals':
+    case 'legal_cases':
+    case 'legal_notices':
+    case 'legal_costs':
+    case 'court_diary':
+    case 'auctions':
+    case 'work_orders':
+    case 'section33':
+    case 'legal_referrals':
+    case 'settlements':
+    case 'restructurings':
+    case 'write_offs':
+    case 'early_warnings':
+      return filterByLoanId(rows as { loanId?: string }[], scope) as CollectionMap[K][];
+    case 'allocations':
+      return filterAllocations(rows as CollectionMap['allocations'][], scope) as CollectionMap[K][];
+    case 'guarantors':
+      return filterByCustomerId(rows as CollectionMap['guarantors'][], scope) as CollectionMap[K][];
+    case 'documents':
+    case 'comm_logs':
+    case 'reminders':
+      return (rows as { loanId?: string; customerId?: string }[]).filter((r) =>
+        r.loanId ? scope.loanIds!.has(r.loanId) : r.customerId ? scope.customerIds!.has(r.customerId) : false,
+      ) as CollectionMap[K][];
+    default:
+      return rows;
+  }
+}
+
+/** Subscribe to a collection – re-renders whenever any record in it changes. Persona-scoped for RM / Supervisor. */
 export function useCollection<K extends CollectionName>(name: K): CollectionMap[K][] {
-  return useSyncExternalStore(subscribe, () => getAll(name));
+  const raw = useSyncExternalStore(subscribe, () => getAll(name));
+  const session = useSyncExternalStore(subscribeSession, sessionSnap);
+  // Portfolio assignment changes (loan.rmId) must refresh scope even when reading a non-loan collection.
+  const loans = useSyncExternalStore(subscribe, () => getAll('loans'));
+  const rms = useSyncExternalStore(subscribe, () => getAll('rms'));
+  return useMemo(() => scopeCollection(name, raw), [name, raw, session, loans, rms]);
 }
 
 /** Re-render on any data change. Returns a monotonically increasing version. */

@@ -1,4 +1,5 @@
 import type { Option } from '../types';
+import { filterCustomers, filterLoans, filterRms, resolveDataScope } from '../services/dataScope';
 import { getAll } from '../services/storage';
 import { formatEID } from './format';
 
@@ -7,15 +8,22 @@ import { formatEID } from './format';
 export const toOptions = (values: readonly string[]): Option[] => values.map((v) => ({ value: v, label: v }));
 
 export function loanOptions(filter?: (l: ReturnType<typeof getAll<'loans'>>[number]) => boolean): Option[] {
+  const scope = resolveDataScope();
   const customers = new Map(getAll('customers').map((c) => [c.id, c]));
-  return getAll('loans')
+  return filterLoans(getAll('loans'), scope)
     .filter((l) => (filter ? filter(l) : true))
     .map((l) => ({ value: l.id, label: `${l.accountNo} – ${customers.get(l.customerId)?.name ?? 'Unknown'}` }));
 }
 
-export const customerOptions = (): Option[] => getAll('customers').map((c) => ({ value: c.id, label: `${c.name} (${c.businessName})` }));
+export const customerOptions = (): Option[] => {
+  const scope = resolveDataScope();
+  return filterCustomers(getAll('customers'), scope).map((c) => ({ value: c.id, label: `${c.name} (${c.businessName})` }));
+};
 export const branchOptions = (): Option[] => getAll('branches').map((b) => ({ value: b.id, label: `${b.name} (${b.code})` }));
-export const rmOptions = (): Option[] => getAll('rms').map((r) => ({ value: r.id, label: `${r.name} (${formatEID(r.employeeId)})` }));
+export const rmOptions = (): Option[] => {
+  const scope = resolveDataScope();
+  return filterRms(getAll('rms'), scope).map((r) => ({ value: r.id, label: `${r.name} (${formatEID(r.employeeId)})` }));
+};
 export const regionOptions = (): Option[] => getAll('regions').map((r) => ({ value: r.id, label: r.name }));
 export const lawyerOptions = (): Option[] => getAll('panel_lawyers').map((l) => ({ value: l.id, label: `${l.name} – ${l.chamber}` }));
 /** Users holding one of the given role names (e.g. supervisors, legal officers). */

@@ -37,7 +37,17 @@ export function FormModal({ open, title, subtitle, fields, defaultValues, isEdit
         </>
       }
     >
-      <DynamicForm formId={formId} fields={fields} defaultValues={defaultValues} isEdit={isEdit} onSubmit={onSubmit} />
+      {/* Remount on each open so defaults and validation reset cleanly for the next record */}
+      {open && (
+        <DynamicForm
+          key={`${formId}-${isEdit ? 'edit' : 'new'}-${String(defaultValues.id ?? defaultValues.loanId ?? defaultValues.scheduledFor ?? title)}`}
+          formId={formId}
+          fields={fields}
+          defaultValues={defaultValues}
+          isEdit={isEdit}
+          onSubmit={onSubmit}
+        />
+      )}
     </Modal>
   );
 }

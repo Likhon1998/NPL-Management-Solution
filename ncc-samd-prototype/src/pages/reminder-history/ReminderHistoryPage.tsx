@@ -22,6 +22,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
 import { useCollection } from '../../hooks/useData';
+import { useDataScope, useVisibleCustomers, useVisibleLoans } from '../../hooks/useDataScope';
 import { useToast } from '../../hooks/useToast';
 import {
   addReminderToBorrowerTimeline,
@@ -46,12 +47,20 @@ import {
 const SOURCES: Reminder['source'][] = ['Manual', 'Scheduler', 'Campaign'];
 
 export function ReminderHistoryPage() {
-  const reminders = useCollection('reminders');
-  const loans = useCollection('loans');
-  const customers = useCollection('customers');
+  const scope = useDataScope();
+  const remindersRaw = useCollection('reminders');
+  const loans = useVisibleLoans();
+  const customers = useVisibleCustomers();
   const branches = useCollection('branches');
   const regions = useCollection('regions');
   const templates = useCollection('templates');
+  const reminders = useMemo(
+    () =>
+      scope.locked
+        ? remindersRaw.filter((r) => (r.loanId ? scope.loanIds!.has(r.loanId) : r.customerId ? scope.customerIds!.has(r.customerId) : false))
+        : remindersRaw,
+    [remindersRaw, scope],
+  );
   const toast = useToast();
   const [, setSearchParams] = useSearchParams();
 

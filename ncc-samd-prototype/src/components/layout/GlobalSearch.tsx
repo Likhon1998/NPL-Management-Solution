@@ -2,6 +2,8 @@
 import { useNavigate } from 'react-router-dom';
 import { Building2, FileText, Landmark, Scale, Search, TrendingUp, UserCog, Users } from 'lucide-react';
 import { useCollection } from '../../hooks/useData';
+import { useDataScope } from '../../hooks/useDataScope';
+import { filterByLoanId, filterCustomers, filterLoans, filterRms } from '../../services/dataScope';
 import { MODULES } from '../../data/modules';
 import { getBank } from '../../theme/bankTheme';
 import { displayEID } from '../../utils/format';
@@ -23,14 +25,28 @@ export function GlobalSearch() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const loans = useCollection('loans');
-  const customers = useCollection('customers');
-  const legal = useCollection('legal_cases');
-  const rms = useCollection('rms');
-  const documents = useCollection('documents');
-  const collaterals = useCollection('collaterals');
-  const writeOffs = useCollection('write_offs');
+  const scope = useDataScope();
+  const loansRaw = useCollection('loans');
+  const customersRaw = useCollection('customers');
+  const legalRaw = useCollection('legal_cases');
+  const rmsRaw = useCollection('rms');
+  const documentsRaw = useCollection('documents');
+  const collateralsRaw = useCollection('collaterals');
+  const writeOffsRaw = useCollection('write_offs');
   const users = useCollection('users');
+  const loans = useMemo(() => filterLoans(loansRaw, scope), [loansRaw, scope]);
+  const customers = useMemo(() => filterCustomers(customersRaw, scope), [customersRaw, scope]);
+  const legal = useMemo(() => filterByLoanId(legalRaw, scope), [legalRaw, scope]);
+  const rms = useMemo(() => filterRms(rmsRaw, scope), [rmsRaw, scope]);
+  const collaterals = useMemo(() => filterByLoanId(collateralsRaw, scope), [collateralsRaw, scope]);
+  const writeOffs = useMemo(() => filterByLoanId(writeOffsRaw, scope), [writeOffsRaw, scope]);
+  const documents = useMemo(
+    () =>
+      scope.locked
+        ? documentsRaw.filter((d) => (d.loanId ? scope.loanIds!.has(d.loanId) : d.customerId ? scope.customerIds!.has(d.customerId) : false))
+        : documentsRaw,
+    [documentsRaw, scope],
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -63,7 +79,7 @@ export function GlobalSearch() {
     take(loans, (l) => l.accountNo.toLowerCase().includes(term) || (custMap.get(l.customerId)?.name ?? '').toLowerCase().includes(term) || l.id.toLowerCase().includes(term), (l) => ({ key: l.id, type: 'Loan', title: l.accountNo, subtitle: `${custMap.get(l.customerId)?.name} · ${l.classification} · ${l.dpd} DPD`, to: `/loan-monitoring/loans/${l.id}`, icon: Landmark }));
     take(customers, (c) => c.name.toLowerCase().includes(term) || c.businessName.toLowerCase().includes(term), (c) => ({ key: c.id, type: 'Customer', title: c.name, subtitle: c.businessName, to: `/documentation/borrowers/${c.id}`, icon: Users }));
     take(legal, (c) => c.caseNo.toLowerCase().includes(term), (c) => ({ key: c.id, type: 'Legal case', title: c.caseNo, subtitle: `${c.court} · ${c.stage}`, to: `/legal/cases/${c.id}`, icon: Scale }));
-    take(rms, (r) => r.name.toLowerCase().includes(term) || r.employeeId.toLowerCase().includes(term) || displayEID(r.employeeId, getBank()).toLowerCase().includes(term), (r) => ({ key: r.id, type: 'Recovery Manager', title: r.name, subtitle: `${displayEID(r.employeeId, getBank())} · ${r.zone}`, to: `/rm-performance?tab=directory&open=${r.id}`, icon: TrendingUp }));
+    take(rms, (r) => r.name.toLowerCase().includes(term) || r.employeeId.toLowerCase().includes(term) || displayEID(r.employeeId, getBank()).toLowerCase().includes(term), (r) => ({ key: r.id, type: 'Recovery Manager', title: r.name, subtitle: `${displayEID(r.employeeId, getBank())} · ${r.zone}`, to: `/rm-performance?tab=directory&profile=${r.id}`, icon: TrendingUp }));
     take(collaterals, (c) => c.description.toLowerCase().includes(term) || c.ownerName.toLowerCase().includes(term) || c.id.toLowerCase().includes(term), (c) => ({ key: c.id, type: 'Security', title: `${c.id} · ${c.description}`, subtitle: `${c.type} · ${c.ownerName}`, to: `/collateral/securities/${c.id}`, icon: Building2 }), 3);
     take(writeOffs, (w) => {
       const l = loans.find((x) => x.id === w.loanId);
@@ -75,9 +91,11 @@ export function GlobalSearch() {
       return { key: w.id, type: 'Write-Off', title: `${cu?.name ?? w.id} (${w.id})`, subtitle: `${l?.accountNo ?? w.loanId} · ${w.status}`, to: `/write-off/customers/${w.id}`, icon: FileText };
     }, 3);
     take(documents, (d) => d.title.toLowerCase().includes(term) || d.tags.toLowerCase().includes(term), (d) => ({ key: d.id, type: 'Document', title: d.title, subtitle: `${d.category} · v${d.version}`, to: d.customerId ? `/documentation/borrowers/${d.customerId}?tab=documents` : '/documentation?tab=repository', icon: FileText }), 3);
-    take(users, (u) => u.name.toLowerCase().includes(term) || u.username.toLowerCase().includes(term), (u) => ({ key: u.id, type: 'User', title: u.name, subtitle: `${u.username} · ${u.designation}`, to: `/administration?tab=users&open=${u.id}`, icon: UserCog }), 3);
+    if (!scope.locked) {
+      take(users, (u) => u.name.toLowerCase().includes(term) || u.username.toLowerCase().includes(term), (u) => ({ key: u.id, type: 'User', title: u.name, subtitle: `${u.username} · ${u.designation}`, to: `/administration?tab=users&open=${u.id}`, icon: UserCog }), 3);
+    }
     return out;
-  }, [q, loans, customers, legal, rms, documents, collaterals, writeOffs, users]);
+  }, [q, loans, customers, legal, rms, documents, collaterals, writeOffs, users, scope.locked]);
 
   const go = (h: Hit) => {
     navigate(h.to);

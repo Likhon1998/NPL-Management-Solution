@@ -41,7 +41,7 @@ export function Tabs({ tabs, active, onChange, className, headerSlot = true }: T
         items={tabs.map((t) => {
           const Icon = t.icon;
           return {
-            label: t.label,
+            label: t.count !== undefined ? `${t.label} (${t.count})` : t.label,
             icon: Icon ? <Icon size={15} /> : undefined,
             active: t.key === activeTab.key,
             onClick: () => onChange(t.key),

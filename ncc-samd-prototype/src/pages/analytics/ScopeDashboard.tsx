@@ -88,7 +88,7 @@ export function ScopeDashboard({ scope }: { scope: Scope }) {
         <StatCard label="Recovery effectiveness" value={`${s.effectiveness.toFixed(1)}%`} hint="Collected ÷ (collected + overdue)" icon={Percent} accent="violet" />
       </KpiGrid>
       <KpiGrid cols={5}>
-        <StatCard label="Live portfolio" value={formatBDTCompact(k.outstanding)} hint={`${formatNumber(k.accounts)} accounts`} icon={Landmark} accent="navy" onClick={() => navigate('/loan-monitoring?tab=loans')} />
+        <StatCard label="Live portfolio" value={formatBDTCompact(k.outstanding)} hint={`${formatNumber(k.accounts)} accounts`} icon={Landmark} accent="navy" onClick={() => navigate('/loan-monitoring?tab=accounts')} />
         <StatCard label="Overdue" value={formatBDTCompact(k.overdue)} hint={k.outstanding ? `${((k.overdue / k.outstanding) * 100).toFixed(1)}% of outstanding` : '—'} icon={AlertTriangle} accent="amber" />
         <StatCard label="NPL ratio" value={`${k.nplRatio.toFixed(1)}%`} hint={`${k.npl.count} accounts · ${formatBDTCompact(k.npl.outstanding)}`} icon={Percent} accent="red" />
         <StatCard label="SMA accounts" value={formatNumber(k.sma.count)} hint={formatBDTCompact(k.sma.outstanding)} icon={Gauge} accent="amber" />

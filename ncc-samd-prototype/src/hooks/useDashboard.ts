@@ -1,28 +1,50 @@
 import { useMemo } from 'react';
 import { useCollection } from './useData';
+import { useDataScope } from './useDataScope';
 import { buildLinkedIndex, computeDashboard, type DashboardResult, type MonitoringData, type PortfolioFilters } from '../services/monitoring';
 import { computeScopeInsights, type Scope } from '../services/analyticsEngine';
+import {
+  filterByLoanId,
+  filterByRmId,
+  filterCustomers,
+  filterLoans,
+  filterRms,
+} from '../services/dataScope';
 import { todayISO } from '../utils/format';
 
-/** Live view of every collection the dashboards read. Re-renders when any of them changes. */
+/** Live view of every collection the dashboards read. Re-renders when any of them changes. Scoped for RM / Supervisor. */
 export function useMonitoringData(): MonitoringData {
-  const loans = useCollection('loans');
-  const customers = useCollection('customers');
+  const scope = useDataScope();
+  const loansRaw = useCollection('loans');
+  const customersRaw = useCollection('customers');
   const branches = useCollection('branches');
-  const rms = useCollection('rms');
-  const recoveries = useCollection('recoveries');
-  const ptps = useCollection('ptps');
-  const legal = useCollection('legal_cases');
-  const writeOffs = useCollection('write_offs');
-  const visits = useCollection('visits');
-  const calls = useCollection('calls');
+  const rmsRaw = useCollection('rms');
+  const recoveriesRaw = useCollection('recoveries');
+  const ptpsRaw = useCollection('ptps');
+  const legalRaw = useCollection('legal_cases');
+  const writeOffsRaw = useCollection('write_offs');
+  const visitsRaw = useCollection('visits');
+  const callsRaw = useCollection('calls');
   const audits = useCollection('audit_logs');
-  const history = useCollection('dpd_history');
-  const collaterals = useCollection('collaterals');
-  const settlements = useCollection('settlements');
-  const restructurings = useCollection('restructurings');
-  return useMemo(
-    () => ({
+  const historyRaw = useCollection('dpd_history');
+  const collateralsRaw = useCollection('collaterals');
+  const settlementsRaw = useCollection('settlements');
+  const restructuringsRaw = useCollection('restructurings');
+  return useMemo(() => {
+    const loans = filterLoans(loansRaw, scope);
+    const customers = filterCustomers(customersRaw, scope);
+    const rms = filterRms(rmsRaw, scope);
+    const recoveries = filterByRmId(recoveriesRaw, scope);
+    const ptps = filterByRmId(ptpsRaw, scope);
+    const legal = filterByLoanId(legalRaw, scope);
+    const writeOffs = filterByLoanId(writeOffsRaw, scope);
+    const visits = filterByRmId(visitsRaw, scope);
+    const calls = filterByRmId(callsRaw, scope);
+    const history = filterByLoanId(historyRaw, scope);
+    const collaterals = filterByLoanId(collateralsRaw, scope);
+    const settlements = filterByLoanId(settlementsRaw, scope);
+    const restructurings = filterByLoanId(restructuringsRaw, scope);
+    return {
       loans,
       customers,
       branches,
@@ -37,9 +59,25 @@ export function useMonitoringData(): MonitoringData {
       history,
       collaterals,
       linked: buildLinkedIndex([ptps, recoveries, legal, writeOffs, visits, calls, collaterals, settlements, restructurings]),
-    }),
-    [loans, customers, branches, rms, recoveries, ptps, legal, writeOffs, visits, calls, audits, history, collaterals, settlements, restructurings],
-  );
+    };
+  }, [
+    scope,
+    loansRaw,
+    customersRaw,
+    branches,
+    rmsRaw,
+    recoveriesRaw,
+    ptpsRaw,
+    legalRaw,
+    writeOffsRaw,
+    visitsRaw,
+    callsRaw,
+    audits,
+    historyRaw,
+    collateralsRaw,
+    settlementsRaw,
+    restructuringsRaw,
+  ]);
 }
 
 /** Dashboard result plus scope insights (variance, effectiveness, legal progress, unit comparison). */

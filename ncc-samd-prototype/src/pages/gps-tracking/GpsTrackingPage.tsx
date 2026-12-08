@@ -15,6 +15,8 @@ import { TabbedPanels } from '../../components/common/Tabs';
 import { StatCard } from '../../components/common/StatCard';
 import { Banner } from '../../components/rm/ui';
 import { useCollection } from '../../hooks/useData';
+import { useDataScope, useVisibleLoans, useVisibleRms, useVisibleCustomers } from '../../hooks/useDataScope';
+import { filterByRmId } from '../../services/dataScope';
 import { getParamNumber } from '../../services/derived';
 import {
   GeofencingValidationPanel,
@@ -27,13 +29,14 @@ import {
 } from './GpsViews';
 
 export function GpsTrackingPage() {
-  const rms = useCollection('rms');
+  const scope = useDataScope();
+  const rms = useVisibleRms();
   const branches = useCollection('branches');
   const regions = useCollection('regions');
-  const loans = useCollection('loans');
-  const customers = useCollection('customers');
-  const visits = useCollection('visits');
-  const gpsLogs = useCollection('gps_logs');
+  const loans = useVisibleLoans();
+  const customers = useVisibleCustomers();
+  const visits = filterByRmId(useCollection('visits'), scope);
+  const gpsLogs = filterByRmId(useCollection('gps_logs'), scope);
   const [drawerRm, setDrawerRm] = useState<RecoveryManager | null>(null);
 
   const lookups: GpsLookups = useMemo(

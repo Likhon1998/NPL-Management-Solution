@@ -7,6 +7,8 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { BarChartCard, LineChartCard, currencyFmt } from '../../components/charts/Charts';
 import { DataTable, type Column } from '../../components/tables/DataTable';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useDataScope, useVisibleLoans } from '../../hooks/useDataScope';
+import { filterByLoanId } from '../../services/dataScope';
 import { AGEING_BUCKETS, ageingBucket, CLASSIFICATION_COLORS, CLASSIFICATIONS } from '../../utils/classification';
 import { addDays, addMonths, formatBDT, formatDate, monthLabel, todayISO } from '../../utils/format';
 import { buildSnapIndex, snapshotAsOf } from '../../services/monitoring';
@@ -30,8 +32,9 @@ const WINDOWS = [{ d: 30, l: 'Last 30 days' }, { d: 90, l: 'Last 90 days' }, { d
 
 /** Historical DPD tracking: portfolio ageing over time, classification migration and per-loan DPD history. */
 export function DpdTrackingTab() {
-  const loans = useCollection('loans');
-  const history = useCollection('dpd_history');
+  const dataScope = useDataScope();
+  const loans = useVisibleLoans();
+  const history = filterByLoanId(useCollection('dpd_history'), dataScope);
   const refs = useRefs();
   const [params] = useSearchParams();
   const [win, setWin] = useState(90);

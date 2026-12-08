@@ -5,7 +5,8 @@ import type { Customer, Loan, LoanClassification } from '../../types';
 import { DetailDrawer, DetailGrid } from '../../components/modals/DetailDrawer';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { EmptyState } from '../../components/common/States';
-import { useCollection, useRefs } from '../../hooks/useData';
+import { useRefs } from '../../hooks/useData';
+import { useVisibleCustomers, useVisibleLoans } from '../../hooks/useDataScope';
 import { CLASSIFICATIONS } from '../../utils/classification';
 import { formatBDT, formatBDTCompact } from '../../utils/format';
 import { isLiveLoan } from '../../services/derived';
@@ -33,8 +34,8 @@ interface Result {
 
 /** Borrower search (by name, CIF, account no. …) with a borrower drawer; the borrower master (add / edit / delete) sits below. */
 export function BorrowerSearchTab() {
-  const customers = useCollection('customers');
-  const allLoans = useCollection('loans');
+  const customers = useVisibleCustomers();
+  const allLoans = useVisibleLoans();
   const refs = useRefs();
   const [params] = useSearchParams();
   const [q, setQ] = useState('');

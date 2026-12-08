@@ -37,6 +37,7 @@ import { createAuditLog, createRecord, pushNotification, removeRecord, updateRec
 import { getAll, getItem, getLastWriteError } from './storage';
 import { getActor } from './session';
 import { assertModulePermission } from './auth';
+import { assertLoanInScope, assertRmInScope, applyRmDataScope, resolveDataScope } from './dataScope';
 import { applyRecoveryEffect, updateLoanAndRefreshRelatedData } from './loanService';
 import { getParamNumber, isLiveLoan } from './derived';
 import {
@@ -63,39 +64,44 @@ import {
 const MODULE_RM = 'RM Performance';
 const MODULE_PTP = 'PTP & Call Management';
 
-/** Snapshot of every collection the RM engine reads. */
+/** Snapshot of every collection the RM engine reads (persona-scoped). */
 export function rmDataNow(): RmData {
-  return {
-    rms: getAll('rms'),
-    users: getAll('users'),
-    loans: getAll('loans'),
-    customers: getAll('customers'),
-    branches: getAll('branches'),
-    recoveries: getAll('recoveries'),
-    ptps: getAll('ptps'),
-    calls: getAll('calls'),
-    visits: getAll('visits'),
-    tasks: getAll('rm_tasks'),
-    schedules: getAll('call_schedules'),
-    escalations: getAll('escalations'),
-    allocations: getAll('allocations'),
-    history: getAll('dpd_history'),
-    collaterals: getAll('collaterals'),
-    legal: getAll('legal_cases'),
-    warnings: getAll('early_warnings'),
-  };
+  return applyRmDataScope(
+    {
+      rms: getAll('rms'),
+      users: getAll('users'),
+      loans: getAll('loans'),
+      customers: getAll('customers'),
+      branches: getAll('branches'),
+      recoveries: getAll('recoveries'),
+      ptps: getAll('ptps'),
+      calls: getAll('calls'),
+      visits: getAll('visits'),
+      tasks: getAll('rm_tasks'),
+      schedules: getAll('call_schedules'),
+      escalations: getAll('escalations'),
+      allocations: getAll('allocations'),
+      history: getAll('dpd_history'),
+      collaterals: getAll('collaterals'),
+      legal: getAll('legal_cases'),
+      warnings: getAll('early_warnings'),
+    },
+    resolveDataScope(),
+  );
 }
 
 /* ------------------------------ helpers ------------------------------ */
 function requireLoan(id: string | undefined): Loan {
   const l = id ? getItem('loans', id) : undefined;
   if (!l) throw new Error('Select a valid loan account.');
+  assertLoanInScope(l.id);
   return l;
 }
 function requireRm(id: string | undefined, mustBeActive = true): RecoveryManager {
   const r = id ? getItem('rms', id) : undefined;
   if (!r) throw new Error('Select a valid Recovery Manager.');
   if (mustBeActive && r.status !== 'Active') throw new Error(`${r.name} is inactive and cannot receive work.`);
+  assertRmInScope(r.id);
   return r;
 }
 const acct = (id?: string) => (id ? getItem('loans', id)?.accountNo ?? id : '—');
@@ -203,6 +209,8 @@ function moveOpenItems(loanId: string, fromRmId: string, toRmId: string): number
 
 /** Allocate / reassign loans to one RM. Each change is written to the loan, the allocation history and the audit log. */
 export function allocateLoans(loanIds: string[], toRmId: string, opts: AllocateOptions): AllocateResult {
+  const scope = resolveDataScope();
+  if (scope.mode === 'rm') throw new Error('Not allowed: Recovery Managers cannot allocate or reassign accounts.');
   const to = requireRm(toRmId);
   if (opts.method !== 'Automatic') need(opts.reason, 'Enter a reason for the allocation.');
   const batchId = opts.batchId ?? `ALB-${Date.now().toString(36).toUpperCase()}`;
@@ -212,6 +220,13 @@ export function allocateLoans(loanIds: string[], toRmId: string, opts: AllocateO
     if (!loan) { result.skipped.push({ loanId, why: 'Loan not found' }); continue; }
     if (!isLiveLoan(loan)) { result.skipped.push({ loanId, why: `Loan is ${loan.status}` }); continue; }
     if (loan.rmId === toRmId) { result.skipped.push({ loanId, why: 'Already assigned to this RM' }); continue; }
+    // Supervisors may only move loans already on their team (or claim unassigned).
+    if (scope.locked && loan.rmId) {
+      try { assertRmInScope(loan.rmId); } catch {
+        result.skipped.push({ loanId, why: 'Outside your supervised portfolio' });
+        continue;
+      }
+    }
     const from = loan.rmId || '';
     const fromName = from ? (getItem('rms', from)?.name ?? from) : 'unassigned';
     updateLoanAndRefreshRelatedData(loanId, { rmId: toRmId }, { action: 'RM_ALLOCATED', description: `Loan ${loan.accountNo} allocated from ${fromName} to ${to.name}` });
@@ -286,16 +301,18 @@ export function createTask(i: TaskInput, source: RmTask['source'] = 'Manual', su
 export function updateTask(id: string, patch: Partial<TaskInput>): RmTask {
   const t = getItem('rm_tasks', id);
   if (!t) throw new Error('Task not found.');
+  assertRmInScope(t.rmId);
   if (!isOpenTask(t)) throw new Error('Only open tasks can be edited.');
   const next: TaskInput = { title: patch.title ?? t.title, description: patch.description ?? t.description, rmId: patch.rmId ?? t.rmId, loanId: patch.loanId ?? t.loanId, category: patch.category ?? t.category, priority: patch.priority ?? t.priority, dueDate: patch.dueDate ?? t.dueDate };
   validateTask(next);
-  requireRm(next.rmId);
+  requireRm(next.rmId!);
   return updateRecord('rm_tasks', id, { title: next.title.trim(), description: (next.description ?? '').trim(), rmId: next.rmId, category: next.category, priority: next.priority, dueDate: next.dueDate }, { action: 'TASK_UPDATED', description: `Task ${id} updated` })!;
 }
 
 export function setTaskStatus(id: string, status: TaskStatus, notes?: string): RmTask {
   const t = getItem('rm_tasks', id);
   if (!t) throw new Error('Task not found.');
+  assertRmInScope(t.rmId);
   if (status === 'Completed' || status === 'Cancelled') need(notes, status === 'Completed' ? 'Enter completion notes.' : 'Enter the reason for cancelling.');
   if ((t.status === 'Completed' || t.status === 'Cancelled') && status !== 'Open') throw new Error(`The task is already ${t.status.toLowerCase()}.`);
   const done = status === 'Completed' || status === 'Cancelled';
@@ -305,6 +322,7 @@ export function setTaskStatus(id: string, status: TaskStatus, notes?: string): R
 export function reassignTask(id: string, rmId: string): RmTask {
   const t = getItem('rm_tasks', id);
   if (!t) throw new Error('Task not found.');
+  assertRmInScope(t.rmId);
   if (!isOpenTask(t)) throw new Error('Only open tasks can be reassigned.');
   const rm = requireRm(rmId);
   return updateRecord('rm_tasks', id, { rmId }, { action: 'TASK_REASSIGNED', description: `Task "${t.title}" reassigned from ${getItem('rms', t.rmId)?.name ?? t.rmId} to ${rm.name}` })!;
@@ -390,6 +408,7 @@ export function scheduleVisit(i: VisitInput): Visit {
 export function rescheduleVisit(id: string, visitDate: string, visitTime: string, reason: string): Visit {
   const v = getItem('visits', id);
   if (!v) throw new Error('Visit not found.');
+  assertRmInScope(v.rmId);
   if (v.status !== 'Planned' && v.status !== 'Missed') throw new Error(`A ${v.status.toLowerCase()} visit cannot be rescheduled.`);
   validateVisitSlot({ visitDate, visitTime });
   need(reason, 'Enter the reason for rescheduling.');
@@ -399,6 +418,7 @@ export function rescheduleVisit(id: string, visitDate: string, visitTime: string
 export function cancelVisit(id: string, reason: string): Visit {
   const v = getItem('visits', id);
   if (!v) throw new Error('Visit not found.');
+  assertRmInScope(v.rmId);
   if (v.status !== 'Planned') throw new Error('Only planned visits can be cancelled.');
   need(reason, 'Enter the reason for cancelling.');
   return updateRecord('visits', id, { status: 'Cancelled', outcome: 'Cancelled', statusReason: reason.trim() }, { action: 'VISIT_CANCELLED', description: `Visit ${id} cancelled: ${reason.trim()}` })!;
@@ -407,6 +427,7 @@ export function cancelVisit(id: string, reason: string): Visit {
 export function markVisitMissed(id: string, reason: string): Visit {
   const v = getItem('visits', id);
   if (!v) throw new Error('Visit not found.');
+  assertRmInScope(v.rmId);
   if (v.status !== 'Planned') throw new Error('Only planned visits can be marked missed.');
   if (v.visitDate > todayISO()) throw new Error('A future visit cannot be marked missed.');
   need(reason, 'Enter why the visit did not take place.');
@@ -426,6 +447,7 @@ export interface VisitOutcomeInput {
 export function recordVisitOutcome(id: string, i: VisitOutcomeInput): Visit {
   const v = getItem('visits', id);
   if (!v) throw new Error('Visit not found.');
+  assertRmInScope(v.rmId);
   if (v.status !== 'Planned' && v.status !== 'Missed') throw new Error(`The visit is already ${v.status.toLowerCase()}.`);
   need(i.outcome, 'Select the visit outcome.');
   need(i.notes, 'Enter visit notes.');
@@ -573,6 +595,7 @@ export function recordPtpPayment(id: string, i: PaymentInput): { ptp: Ptp; recov
 export function setPtpStatus(id: string, status: 'Kept' | 'Broken' | 'Pending', o: { remarks?: string; payment?: PaymentInput } = {}): Ptp {
   const p = getItem('ptps', id);
   if (!p) throw new Error('PTP not found.');
+  assertLoanInScope(p.loanId);
   if (status === 'Kept') {
     if (p.status === 'Kept' && !o.payment) throw new Error('The promise is already marked kept.');
     if (o.payment) {
@@ -596,6 +619,7 @@ export function setPtpStatus(id: string, status: 'Kept' | 'Broken' | 'Pending', 
 export function reschedulePtp(id: string, newDate: string, reason: string): Ptp {
   const p = getItem('ptps', id);
   if (!p) throw new Error('PTP not found.');
+  assertLoanInScope(p.loanId);
   if (!isOpenPtp(p)) throw new Error('Only pending promises can be rescheduled.');
   if (!isDate(newDate) || newDate <= p.promisedDate) throw new Error('Choose a date after the current expected date.');
   need(reason, 'Enter the reason for rescheduling.');
@@ -608,6 +632,7 @@ export function reschedulePtp(id: string, newDate: string, reason: string): Ptp 
 export function deletePtp(id: string): void {
   const p = getItem('ptps', id);
   if (!p) throw new Error('PTP not found.');
+  assertLoanInScope(p.loanId);
   if (p.paidAmount > 0 || getAll('recoveries').some((r) => r.ptpId === id)) throw new Error('Payments are recorded against this promise, so it cannot be deleted.');
   removeRecord('ptps', id, { action: 'PTP_DELETED', description: `PTP ${id} on ${acct(p.loanId)} deleted` });
 }

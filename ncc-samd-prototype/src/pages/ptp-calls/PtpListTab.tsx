@@ -61,6 +61,8 @@ export function PtpListTab() {
   else if (f === 'overdue') initial.timing = 'overdue';
   else if (f === 'upcoming') initial.timing = 'week';
   else if (f === 'pending') initial.status = 'Pending';
+  else if (f === 'kept') initial.status = 'Kept';
+  else if (f === 'broken') initial.status = 'Broken';
   if (params.get('rm')) initial.rm = params.get('rm')!;
 
   const remove = async (p: Ptp) => {
@@ -76,6 +78,7 @@ export function PtpListTab() {
         Recording or marking a promise <b>never</b> changes the loan balance. Only <b>Record payment</b> (or ticking “record the payment” when marking a promise kept) posts a simulated payment, creates a recovery linked to the promise and reduces the outstanding.
       </Banner>
       <DataTable
+        key={`${params.get('filter') ?? ''}|${params.get('rm') ?? ''}`}
         data={data.ptps}
         columns={columns}
         filters={filters}

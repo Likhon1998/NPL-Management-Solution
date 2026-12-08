@@ -3,6 +3,8 @@ import { ArrowRight } from 'lucide-react';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LineChartCard } from '../../components/charts/Charts';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useDataScope, useVisibleLoans } from '../../hooks/useDataScope';
+import { filterByLoanId } from '../../services/dataScope';
 import { ageingBucket } from '../../utils/classification';
 import { formatBDT, formatDate } from '../../utils/format';
 
@@ -11,11 +13,12 @@ import { formatBDT, formatDate } from '../../utils/format';
  * `fixed` hides the account selector (used inside the loan details page).
  */
 export function DpdHistoryPanel({ initialLoanId, fixed }: { initialLoanId: string; fixed?: boolean }) {
-  const loans = useCollection('loans');
-  const history = useCollection('dpd_history');
+  const dataScope = useDataScope();
+  const loans = useVisibleLoans();
+  const history = filterByLoanId(useCollection('dpd_history'), dataScope);
   const refs = useRefs();
   const [loanId, setLoanId] = useState(initialLoanId);
-  const loan = refs.loans.get(loanId);
+  const loan = loans.find((l) => l.id === loanId) ?? (dataScope.locked ? undefined : refs.loans.get(loanId));
 
   const snaps = useMemo(
     () => history.filter((h) => h.loanId === loanId).sort((a, b) => (a.snapshotDate < b.snapshotDate ? -1 : a.snapshotDate > b.snapshotDate ? 1 : a.id < b.id ? -1 : 1)),

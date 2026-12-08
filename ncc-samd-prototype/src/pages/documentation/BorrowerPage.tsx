@@ -13,6 +13,7 @@ import { TimelineView } from '../../components/docs/TimelineView';
 import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeline';
 import { Banner, KV, KpiGrid, MiniTable, Section, useAct, useConfirm } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useCanAccessCustomer, useVisibleLoans } from '../../hooks/useDataScope';
 import { useTimelineData } from '../../hooks/useModuleData';
 import { buildTimeline, CLASS_RANK, expiryState, groupExposure } from '../../services/infoEngine';
 import { addGuarantor, logCommunication, releaseGuarantor, updateBorrowerProfile, verifyKyc } from '../../services/infoOps';
@@ -30,7 +31,7 @@ export function BorrowerPage() {
   const confirm = useConfirm();
   const refs = useRefs();
   const customers = useCollection('customers');
-  const loans = useCollection('loans');
+  const loans = useVisibleLoans();
   const collaterals = useCollection('collaterals');
   const guarantors = useCollection('guarantors');
   const recoveries = useCollection('recoveries');
@@ -46,16 +47,18 @@ export function BorrowerPage() {
   const timelineData = useTimelineData();
   const [edit, setEdit] = useState<Edit>(null);
   const today = todayISO();
+  const allowed = useCanAccessCustomer(customerId);
 
   const customer = customers.find((c) => c.id === customerId);
   const myLoans = useMemo(() => loans.filter((l) => l.customerId === customerId), [loans, customerId]);
   const loanIds = useMemo(() => new Set(myLoans.map((l) => l.id)), [myLoans]);
   const events = useMemo(() => buildTimeline(timelineData, { customerId }), [timelineData, customerId]);
 
-  if (!customer) {
+  if (!customer || !allowed) {
     return (
       <div className="card mx-auto mt-10 max-w-lg p-10 text-center">
-        <div className="text-lg font-semibold text-navy-800">Borrower not found</div>
+        <div className="text-lg font-semibold text-navy-800">{customer && !allowed ? 'Access restricted' : 'Borrower not found'}</div>
+        <p className="mt-2 text-sm text-slate-500">{customer && !allowed ? 'This borrower is not linked to accounts in your portfolio.' : undefined}</p>
         <Link to="/documentation" className="btn btn-primary mt-4">Back to borrower directory</Link>
       </div>
     );

@@ -3,6 +3,8 @@ import { Navigate, useSearchParams } from 'react-router-dom';
 import { ModulePage } from '../../components/common/PageHeader';
 import { TabbedPanels } from '../../components/common/Tabs';
 import { useCollection } from '../../hooks/useData';
+import { useDataScope, useVisibleLoans } from '../../hooks/useDataScope';
+import { filterByLoanId } from '../../services/dataScope';
 import { PortfolioDashboardTab } from './PortfolioDashboardTab';
 import { LoanAccountsTab } from './LoanAccountsTab';
 import { BorrowerSearchTab } from './BorrowerSearchTab';
@@ -12,12 +14,14 @@ import { CbsImportTab } from './CbsImportTab';
 import { UploadHistoryTab } from './UploadHistoryTab';
 
 /** Tabs renamed in the Loan Monitoring rebuild – old deep links keep working. */
-const LEGACY_TABS: Record<string, string> = { overview: 'dashboard', portfolio: 'accounts', customers: 'borrowers' };
+const LEGACY_TABS: Record<string, string> = { overview: 'dashboard', portfolio: 'accounts', loans: 'accounts', customers: 'borrowers' };
 
 export function LoanMonitoringPage() {
   const [params] = useSearchParams();
-  const loans = useCollection('loans');
-  const warnings = useCollection('early_warnings');
+  const scope = useDataScope();
+  const loans = useVisibleLoans();
+  const warningsRaw = useCollection('early_warnings');
+  const warnings = filterByLoanId(warningsRaw, scope);
   const imports = useCollection('cbs_imports');
   const tab = params.get('tab') ?? '';
   const open = params.get('open');

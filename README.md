@@ -1,13 +1,8 @@
 # NPL Management Solution
 
-NCC Bank Loan Recovery & Special Asset Management (NPL) system.
+NCC Bank Loan Recovery & Special Asset Management (SAMD) prototype.
 
-## Structure
-
-- Laravel app at the repository root
-- React/Vite prototype in `ncc-samd-prototype/`
-
-## Prototype (local)
+## Run locally
 
 ```bash
 cd ncc-samd-prototype

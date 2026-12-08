@@ -1,19 +1,22 @@
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, FileAudio, FileImage, FileVideo, FileText, Filter, Info, Paperclip, Trash2, Upload, X } from 'lucide-react';
 import { useDismissible } from '../../hooks/useDismissible';
 import type { Attachment } from '../../types';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useDataScope } from '../../hooks/useDataScope';
 import { useToast } from '../../hooks/useToast';
 import { useAuth } from '../../hooks/useAuth';
 import { useConfirm } from '../../hooks/useConfirm';
 import { addDays, addMonths, formatBDT, todayISO } from '../../utils/format';
 import { formatSize, readFileAsDraft, type AttachmentDraft } from '../../utils/files';
 import { ATTACHMENT_BUDGET_CHARS, attachmentBudgetUsed, removeAttachment } from '../../services/rmOps';
+import { applyRmDataScope, filterLoans, filterRms } from '../../services/dataScope';
 import { EMPTY_RM_FILTERS, type RmData, type RmFilters } from '../../services/rmEngine';
 import { cn } from '../../utils/cn';
 
-/** Every collection the RM engine reads, subscribed so pages re-render on any change. */
+/** Every collection the RM engine reads, subscribed so pages re-render on any change. Scoped for RM / Supervisor personas. */
 export function useRmData(): RmData {
+  const scope = useDataScope();
   const rms = useCollection('rms');
   const users = useCollection('users');
   const loans = useCollection('loans');
@@ -32,8 +35,12 @@ export function useRmData(): RmData {
   const legal = useCollection('legal_cases');
   const warnings = useCollection('early_warnings');
   return useMemo(
-    () => ({ rms, users, loans, customers, branches, recoveries, ptps, calls, visits, tasks, schedules, escalations, allocations, history, collaterals, legal, warnings }),
-    [rms, users, loans, customers, branches, recoveries, ptps, calls, visits, tasks, schedules, escalations, allocations, history, collaterals, legal, warnings],
+    () =>
+      applyRmDataScope(
+        { rms, users, loans, customers, branches, recoveries, ptps, calls, visits, tasks, schedules, escalations, allocations, history, collaterals, legal, warnings },
+        scope,
+      ),
+    [scope, rms, users, loans, customers, branches, recoveries, ptps, calls, visits, tasks, schedules, escalations, allocations, history, collaterals, legal, warnings],
   );
 }
 
@@ -151,9 +158,11 @@ export function LoanCell({ loanId }: { loanId?: string }) {
   );
 }
 
-/** Searchable loan selector (account number or borrower name). */
+/** Searchable loan selector (account number or borrower name). Scoped to the signed-in RM/Supervisor portfolio. */
 export function LoanPicker({ value, onChange, label = 'Loan account', required, onlyLive = true }: { value: string; onChange: (id: string) => void; label?: string; required?: boolean; onlyLive?: boolean }) {
-  const loans = useCollection('loans');
+  const scope = useDataScope();
+  const loansRaw = useCollection('loans');
+  const loans = useMemo(() => filterLoans(loansRaw, scope), [loansRaw, scope]);
   const refs = useRefs();
   const [q, setQ] = useState('');
   const term = q.trim().toLowerCase();
@@ -179,9 +188,11 @@ export const Money = ({ v }: { v: number }) => <span className="tabular-nums">{f
 
 /* ------------------------------ RM filter bar ------------------------------ */
 export function RmFilterBar({ value: f, onChange, windowLabel }: { value: RmFilters; onChange: (f: RmFilters) => void; windowLabel?: string }) {
+  const scope = useDataScope();
   const regions = useCollection('regions');
   const branches = useCollection('branches');
-  const rms = useCollection('rms');
+  const rmsRaw = useCollection('rms');
+  const rms = useMemo(() => filterRms(rmsRaw, scope), [rmsRaw, scope]);
   const users = useCollection('users');
   const today = todayISO();
   const first = `${today.slice(0, 8)}01`;
@@ -195,6 +206,13 @@ export function RmFilterBar({ value: f, onChange, windowLabel }: { value: RmFilt
     ],
     [first, today],
   );
+  // Lock RM persona to their own id so filters cannot widen the portfolio.
+  useEffect(() => {
+    if (scope.mode !== 'rm' || !scope.selfRmId) return;
+    if (f.rmId === scope.selfRmId && !f.supervisorId) return;
+    onChange({ ...f, rmId: scope.selfRmId, supervisorId: '' });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-lock when identity drifts
+  }, [scope.mode, scope.selfRmId, f.rmId, f.supervisorId]);
   const active = presets.find((p) => p.from === f.from && p.to === f.to)?.key;
   const set = (patch: Partial<RmFilters>) => onChange({ ...f, ...patch });
   const supervisors = useMemo(() => {
@@ -202,6 +220,7 @@ export function RmFilterBar({ value: f, onChange, windowLabel }: { value: RmFilt
     return users.filter((u) => ids.has(u.id));
   }, [rms, users]);
   const dirty = f.rmId || f.regionId || f.branchId || f.supervisorId || f.from || f.to;
+  const lockRm = scope.mode === 'rm';
   return (
     <div className="card mb-4 p-3">
       <div className="mb-2 flex flex-wrap items-center gap-1.5">
@@ -222,23 +241,33 @@ export function RmFilterBar({ value: f, onChange, windowLabel }: { value: RmFilt
         {windowLabel && <span className="ml-auto text-[11px] text-slate-500">Showing {windowLabel}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Region" className="input w-auto py-1.5 text-xs" value={f.regionId} onChange={(e) => set({ regionId: e.target.value, branchId: '', rmId: '' })}>
-          <option value="">Region: All</option>
-          {regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-        </select>
-        <select aria-label="Branch" className="input w-auto max-w-[200px] py-1.5 text-xs" value={f.branchId} onChange={(e) => set({ branchId: e.target.value, rmId: '' })}>
-          <option value="">Branch: All</option>
-          {branches.filter((b) => !f.regionId || b.regionId === f.regionId).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-        </select>
-        <select aria-label="Supervisor" className="input w-auto max-w-[200px] py-1.5 text-xs" value={f.supervisorId} onChange={(e) => set({ supervisorId: e.target.value, rmId: '' })}>
-          <option value="">Supervisor: All</option>
-          {supervisors.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-        </select>
-        <select aria-label="Recovery Manager" className="input w-auto max-w-[220px] py-1.5 text-xs" value={f.rmId} onChange={(e) => set({ rmId: e.target.value })}>
-          <option value="">Recovery Manager: All</option>
+        {!lockRm && (
+          <>
+            <select aria-label="Region" className="input w-auto py-1.5 text-xs" value={f.regionId} onChange={(e) => set({ regionId: e.target.value, branchId: '', rmId: '' })}>
+              <option value="">Region: All</option>
+              {regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            </select>
+            <select aria-label="Branch" className="input w-auto max-w-[200px] py-1.5 text-xs" value={f.branchId} onChange={(e) => set({ branchId: e.target.value, rmId: '' })}>
+              <option value="">Branch: All</option>
+              {branches.filter((b) => !f.regionId || b.regionId === f.regionId).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            <select aria-label="Supervisor" className="input w-auto max-w-[200px] py-1.5 text-xs" value={f.supervisorId} onChange={(e) => set({ supervisorId: e.target.value, rmId: '' })}>
+              <option value="">Supervisor: All</option>
+              {supervisors.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
+            </select>
+          </>
+        )}
+        <select
+          aria-label="Recovery Manager"
+          className="input w-auto max-w-[220px] py-1.5 text-xs"
+          value={lockRm ? (scope.selfRmId ?? f.rmId) : f.rmId}
+          disabled={lockRm}
+          onChange={(e) => set({ rmId: e.target.value })}
+        >
+          {!lockRm && <option value="">Recovery Manager: All</option>}
           {rms.filter((r) => (!f.regionId || r.regionId === f.regionId) && (!f.branchId || r.branchId === f.branchId) && (!f.supervisorId || r.supervisorId === f.supervisorId)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
-        {dirty && (
+        {dirty && !lockRm && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ ...EMPTY_RM_FILTERS })}>
             <Filter size={13} /> Reset filters
           </button>

@@ -53,22 +53,22 @@ export function RmDashboardTab() {
     <div>
       <RmFilterBar value={f} onChange={setF} windowLabel={`${formatDate(dash.window.from)} – ${formatDate(dash.window.to)} · ${dash.rms.length} RM(s)`} />
       <KpiGrid>
-        <StatCard label="Assigned loan portfolio" value={formatNumber(t.assignedLoans)} hint={`${t.nplAccounts} NPL accounts`} icon={Layers} onClick={() => nav('/loan-monitoring')} />
-        <StatCard label="Total outstanding assigned" value={formatBDTCompact(t.outstanding)} hint={formatBDT(t.outstanding)} icon={Wallet} accent="sky" />
-        <StatCard label="Total overdue assigned" value={formatBDTCompact(t.overdue)} hint={formatBDT(t.overdue)} icon={TrendingDown} accent="red" />
-        <StatCard label="Recovery amount" value={formatBDTCompact(t.recovery)} hint={`${formatNumber(t.recoveryCount)} receipts · target ${formatBDTCompact(t.target)}`} icon={Banknote} accent="emerald" />
-        <StatCard label="Follow-ups due" value={formatNumber(t.followUpsDue)} hint={`${t.followUps.tasks} tasks · ${t.followUps.calls} calls · ${t.followUps.ptps} PTPs`} icon={AlarmClock} accent="amber" onClick={() => nav('/rm-performance?tab=tasks')} />
+        <StatCard label="Assigned loan portfolio" value={formatNumber(t.assignedLoans)} hint={`${t.nplAccounts} NPL accounts`} icon={Layers} onClick={() => nav('/loan-monitoring?tab=accounts')} />
+        <StatCard label="Total outstanding assigned" value={formatBDTCompact(t.outstanding)} hint={formatBDT(t.outstanding)} icon={Wallet} accent="sky" onClick={() => nav('/loan-monitoring?tab=accounts')} />
+        <StatCard label="Total overdue assigned" value={formatBDTCompact(t.overdue)} hint={formatBDT(t.overdue)} icon={TrendingDown} accent="red" onClick={() => nav('/loan-monitoring?tab=accounts&view=overdue')} />
+        <StatCard label="Recovery amount" value={formatBDTCompact(t.recovery)} hint={`${formatNumber(t.recoveryCount)} receipts · target ${formatBDTCompact(t.target)}`} icon={Banknote} accent="emerald" onClick={() => nav('/rm-performance?tab=recoveries')} />
+        <StatCard label="Follow-ups due" value={formatNumber(t.followUpsDue)} hint={`${t.followUps.tasks} tasks · ${t.followUps.calls} calls · ${t.followUps.ptps} PTPs`} icon={AlarmClock} accent="amber" onClick={() => nav('/rm-performance?tab=tasks&filter=overdue')} />
         <StatCard label="PTP obtained" value={formatNumber(t.ptpObtained)} hint={`${formatBDTCompact(t.ptpPromised)} promised`} icon={Handshake} accent="violet" onClick={() => nav('/ptp-calls?tab=list')} />
-        <StatCard label="PTP kept" value={formatNumber(t.ptpKept)} hint={`kept ratio ${formatPercent(t.ptpKeptRatio, 0)}`} icon={ThumbsUp} accent="emerald" />
-        <StatCard label="PTP broken" value={formatNumber(t.ptpBroken)} hint={`${t.ptpOpen} still open`} icon={ThumbsDown} accent="red" />
+        <StatCard label="PTP kept" value={formatNumber(t.ptpKept)} hint={`kept ratio ${formatPercent(t.ptpKeptRatio, 0)}`} icon={ThumbsUp} accent="emerald" onClick={() => nav('/ptp-calls?tab=list&filter=kept')} />
+        <StatCard label="PTP broken" value={formatNumber(t.ptpBroken)} hint={`${t.ptpOpen} still open`} icon={ThumbsDown} accent="red" onClick={() => nav('/ptp-calls?tab=list&filter=broken')} />
         <StatCard label="Visits scheduled" value={formatNumber(t.visitsScheduled)} hint={`${t.visitsDue} were due by today`} icon={CalendarClock} accent="sky" onClick={() => nav('/rm-performance?tab=visits')} />
-        <StatCard label="Visits completed" value={formatNumber(t.visitsCompleted)} hint={`${t.visitsFlagged} flagged outside radius`} icon={Footprints} accent="emerald" />
-        <StatCard label="Recovery percentage" value={formatPercent(t.recoveryPct, 1)} hint="recovered ÷ prorated target" icon={Target} accent={t.recoveryPct >= 90 ? 'emerald' : t.recoveryPct >= 60 ? 'amber' : 'red'} />
-        <StatCard label="Contact ratio" value={formatPercent(t.contactRatio, 1)} hint={`${t.callsConnected} of ${t.callsMade} calls reached the borrower`} icon={PhoneCall} accent="sky" />
-        <StatCard label="Visit adherence" value={formatPercent(t.visitAdherence, 1)} hint="completed ÷ due visits" icon={CalendarCheck} accent="navy" />
-        <StatCard label="PTP conversion ratio" value={formatPercent(t.ptpConversion, 1)} hint="kept ÷ promises obtained" icon={CheckCircle2} accent="violet" />
-        <StatCard label="Open tasks" value={formatNumber(t.tasksOpen)} hint={`${t.tasksOverdue} overdue`} icon={Activity} accent={t.tasksOverdue ? 'amber' : 'navy'} />
-        <StatCard label="Average RM score" value={rows.length ? Math.round(rows.reduce((s, r) => s + r.score, 0) / rows.length) : 0} hint="weighted scorecard 0-100" icon={Gauge} accent="navy" />
+        <StatCard label="Visits completed" value={formatNumber(t.visitsCompleted)} hint={`${t.visitsFlagged} flagged outside radius`} icon={Footprints} accent="emerald" onClick={() => nav('/rm-performance?tab=visits')} />
+        <StatCard label="Recovery percentage" value={formatPercent(t.recoveryPct, 1)} hint="recovered ÷ prorated target" icon={Target} accent={t.recoveryPct >= 90 ? 'emerald' : t.recoveryPct >= 60 ? 'amber' : 'red'} onClick={() => nav('/rm-performance?tab=recoveries')} />
+        <StatCard label="Contact ratio" value={formatPercent(t.contactRatio, 1)} hint={`${t.callsConnected} of ${t.callsMade} calls reached the borrower`} icon={PhoneCall} accent="sky" onClick={() => nav('/ptp-calls?tab=history')} />
+        <StatCard label="Visit adherence" value={formatPercent(t.visitAdherence, 1)} hint="completed ÷ due visits" icon={CalendarCheck} accent="navy" onClick={() => nav('/rm-performance?tab=visits')} />
+        <StatCard label="PTP conversion ratio" value={formatPercent(t.ptpConversion, 1)} hint="kept ÷ promises obtained" icon={CheckCircle2} accent="violet" onClick={() => nav('/ptp-calls?tab=analytics')} />
+        <StatCard label="Open tasks" value={formatNumber(t.tasksOpen)} hint={`${t.tasksOverdue} overdue`} icon={Activity} accent={t.tasksOverdue ? 'amber' : 'navy'} onClick={() => nav(t.tasksOverdue ? '/rm-performance?tab=tasks&filter=overdue' : '/rm-performance?tab=tasks')} />
+        <StatCard label="Average RM score" value={rows.length ? Math.round(rows.reduce((s, r) => s + r.score, 0) / rows.length) : 0} hint="weighted scorecard 0-100" icon={Gauge} accent="navy" onClick={() => nav('/rm-performance?tab=directory')} />
       </KpiGrid>
 
       <div className="mb-4 grid gap-4 lg:grid-cols-3">
