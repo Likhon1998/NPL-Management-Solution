@@ -1,0 +1,16 @@
+**/node_modules
+**/vendor
+**/dist
+.git
+.github
+.env
+.env.*
+storage/logs/*
+storage/framework/cache/*
+storage/framework/sessions/*
+storage/framework/views/*
+*.md
+.DS_Store
+.idea
+.vscode
+ncc-samd-prototype/*.md
