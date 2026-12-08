@@ -1,0 +1,251 @@
+﻿import { useMemo, useState, type ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Filter } from 'lucide-react';
+import type { Option } from '../../types';
+import { SearchInput } from '../common/SearchInput';
+import { DateRangeFilter, inRange, type DateRange } from '../common/DateRangeFilter';
+import { ExportMenu } from '../common/ExportMenu';
+import { EmptyState } from '../common/States';
+import { cn } from '../../utils/cn';
+
+export interface Column<T> {
+  key: string;
+  header: string;
+  /** Plain value used for sorting, searching and exports */
+  accessor?: (row: T) => string | number | boolean | null | undefined;
+  render?: (row: T) => ReactNode;
+  sortable?: boolean;
+  align?: 'left' | 'right' | 'center';
+  className?: string;
+  exportable?: boolean;
+}
+
+export interface FilterDef<T> {
+  key: string;
+  label: string;
+  options: Option[];
+  accessor: (row: T) => string | undefined;
+}
+
+interface DataTableProps<T extends { id: string }> {
+  data: T[];
+  columns: Column<T>[];
+  filters?: FilterDef<T>[];
+  dateFilter?: { label: string; accessor: (row: T) => string | undefined };
+  searchPlaceholder?: string;
+  pageSize?: number;
+  onRowClick?: (row: T) => void;
+  actions?: (row: T) => ReactNode;
+  toolbar?: ReactNode;
+  exportName?: string;
+  exportModule?: string;
+  emptyTitle?: string;
+  emptyMessage?: string;
+  emptyAction?: ReactNode;
+  dense?: boolean;
+  rowClassName?: (row: T) => string | undefined;
+  hideToolbar?: boolean;
+  defaultSort?: { key: string; dir: 'asc' | 'desc' };
+  /** Pre-selected filter values (filter key → option value), e.g. coming from a dashboard link */
+  initialFilters?: Record<string, string>;
+  /** Restrict the search box to this text instead of every column (e.g. name / CIF / account no.) */
+  searchText?: (row: T) => string;
+  /** Extra content rendered above the table inside the card */
+  header?: ReactNode;
+}
+
+function valueOf<T>(col: Column<T>, row: T): string | number | boolean | null | undefined {
+  if (col.accessor) return col.accessor(row);
+  const v = (row as Record<string, unknown>)[col.key];
+  return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : v == null ? undefined : String(v);
+}
+
+export function DataTable<T extends { id: string }>({
+  data,
+  columns,
+  filters = [],
+  dateFilter,
+  searchPlaceholder = 'Search records…',
+  pageSize: initialPageSize = 10,
+  onRowClick,
+  actions,
+  toolbar,
+  exportName = 'export',
+  exportModule,
+  emptyTitle,
+  emptyMessage,
+  emptyAction,
+  rowClassName,
+  hideToolbar,
+  defaultSort,
+  initialFilters,
+  searchText,
+  header,
+}: DataTableProps<T>) {
+  const [query, setQuery] = useState('');
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(initialFilters ?? {});
+  const [range, setRange] = useState<DateRange>({ from: '', to: '' });
+  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(defaultSort ?? null);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(initialPageSize);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return data.filter((row) => {
+      for (const f of filters) {
+        const fv = filterValues[f.key];
+        if (fv && f.accessor(row) !== fv) return false;
+      }
+      if (dateFilter && !inRange(dateFilter.accessor(row), range)) return false;
+      if (q) {
+        const hay = (searchText ? searchText(row) : columns.map((c) => String(valueOf(c, row) ?? '')).join(' ')).toLowerCase();
+        if (!hay.includes(q) && (searchText || !row.id.toLowerCase().includes(q))) return false;
+      }
+      return true;
+    });
+  }, [data, columns, filters, filterValues, range, query, dateFilter, searchText]);
+
+  const sorted = useMemo(() => {
+    if (!sort) return filtered;
+    const col = columns.find((c) => c.key === sort.key);
+    if (!col) return filtered;
+    const dir = sort.dir === 'asc' ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      const va = valueOf(col, a);
+      const vb = valueOf(col, b);
+      if (va == null && vb == null) return 0;
+      if (va == null) return 1;
+      if (vb == null) return -1;
+      if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
+      return String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: 'base' }) * dir;
+    });
+  }, [filtered, sort, columns]);
+
+  const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * pageSize;
+  const pageRows = sorted.slice(start, start + pageSize);
+
+  const toggleSort = (key: string) => {
+    setSort((s) => (s?.key === key ? (s.dir === 'asc' ? { key, dir: 'desc' } : null) : { key, dir: 'asc' }));
+  };
+
+  const hasActiveFilters = !!query || Object.values(filterValues).some(Boolean) || !!range.from || !!range.to;
+  const clearAll = () => {
+    setQuery('');
+    setFilterValues({});
+    setRange({ from: '', to: '' });
+    setPage(1);
+  };
+
+  const exportCols = columns.filter((c) => c.exportable !== false).map((c) => ({ header: c.header, value: (r: T) => valueOf(c, r) as string | number | boolean | null | undefined }));
+
+  return (
+    <div className="card overflow-hidden">
+      {header}
+      {!hideToolbar && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2.5">
+          <SearchInput value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder={searchPlaceholder} className="w-64 max-w-full" />
+          {filters.map((f) => (
+            <select
+              key={f.key}
+              aria-label={f.label}
+              className="input w-auto max-w-[190px] py-1.5 text-xs"
+              value={filterValues[f.key] ?? ''}
+              onChange={(e) => {
+                setFilterValues((p) => ({ ...p, [f.key]: e.target.value }));
+                setPage(1);
+              }}
+            >
+              <option value="">{f.label}: All</option>
+              {f.options.map((o) => (
+                <option key={o.value} value={o.value}>
+                  {o.label}
+                </option>
+              ))}
+            </select>
+          ))}
+          {dateFilter && <DateRangeFilter label={dateFilter.label} value={range} onChange={(r) => { setRange(r); setPage(1); }} />}
+          {hasActiveFilters && (
+            <button className="btn btn-ghost btn-sm" onClick={clearAll}>
+              <Filter size={13} /> Reset
+            </button>
+          )}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {toolbar}
+            <ExportMenu rows={sorted} columns={exportCols} filename={exportName} moduleName={exportModule} />
+          </div>
+        </div>
+      )}
+
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-max border-collapse">
+          <thead>
+            <tr>
+              {columns.map((c) => {
+                const sortable = c.sortable !== false;
+                const active = sort?.key === c.key;
+                return (
+                  <th key={c.key} className={cn('th', c.align === 'right' && 'text-right', c.align === 'center' && 'text-center', sortable && 'cursor-pointer select-none hover:text-navy-700')} onClick={sortable ? () => toggleSort(c.key) : undefined} aria-sort={active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    <span className={cn('inline-flex items-center gap-1', c.align === 'right' && 'flex-row-reverse')}>
+                      {c.header}
+                      {sortable && (active ? sort?.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ArrowUpDown size={11} className="opacity-30" />)}
+                    </span>
+                  </th>
+                );
+              })}
+              {actions && <th className="th w-px text-right">Actions</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {pageRows.map((row) => (
+              <tr key={row.id} className={cn('group transition-colors hover:bg-navy-50/50', onRowClick && 'cursor-pointer', rowClassName?.(row))} onClick={onRowClick ? () => onRowClick(row) : undefined}>
+                {columns.map((c) => (
+                  <td key={c.key} className={cn('td', c.align === 'right' && 'text-right tabular-nums', c.align === 'center' && 'text-center', c.className)}>
+                    {c.render ? c.render(row) : (valueOf(c, row) as ReactNode) ?? '—'}
+                  </td>
+                ))}
+                {actions && (
+                  <td className="td w-px whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
+                    {actions(row)}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {pageRows.length === 0 && (
+          <EmptyState title={emptyTitle ?? (hasActiveFilters ? 'No matching records' : 'No records yet')} message={emptyMessage ?? (hasActiveFilters ? 'Try changing or resetting the search and filters.' : undefined)} action={hasActiveFilters ? <button className="btn btn-secondary btn-sm" onClick={clearAll}>Reset filters</button> : emptyAction} />
+        )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/60 px-3 py-2 text-xs text-slate-500">
+        <div>
+          {sorted.length === 0 ? '0 records' : `Showing ${start + 1}–${Math.min(start + pageSize, sorted.length)} of ${sorted.length}`}
+          {sorted.length !== data.length && <span className="text-slate-400"> (filtered from {data.length})</span>}
+        </div>
+        <div className="flex items-center gap-3">
+          <label className="flex items-center gap-1.5">
+            Rows
+            <select className="rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs" value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}>
+              {[10, 25, 50, 100].map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="flex items-center gap-0.5">
+            <button className="btn-icon h-7 w-7" disabled={safePage <= 1} onClick={() => setPage(1)} aria-label="First page"><ChevronsLeft size={15} /></button>
+            <button className="btn-icon h-7 w-7" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)} aria-label="Previous page"><ChevronLeft size={15} /></button>
+            <span className="px-2 font-medium text-slate-700">
+              {safePage} / {totalPages}
+            </span>
+            <button className="btn-icon h-7 w-7" disabled={safePage >= totalPages} onClick={() => setPage(safePage + 1)} aria-label="Next page"><ChevronRight size={15} /></button>
+            <button className="btn-icon h-7 w-7" disabled={safePage >= totalPages} onClick={() => setPage(totalPages)} aria-label="Last page"><ChevronsRight size={15} /></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+

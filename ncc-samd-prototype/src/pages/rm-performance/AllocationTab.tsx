@@ -1,0 +1,376 @@
+import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { ArrowRight, Play, Shuffle, UserCog, Users } from 'lucide-react';
+import type { Allocation, Loan } from '../../types';
+import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
+import { Modal } from '../../components/modals/Modal';
+import { FormModal } from '../../components/modals/FormModal';
+import type { FieldDef } from '../../components/forms/types';
+import { StatusBadge } from '../../components/common/StatusBadge';
+import { BarChartCard } from '../../components/charts/Charts';
+import { Banner, LoanCell, Section, SubTabs, useAct, useRmData } from '../../components/rm/ui';
+import { useRefs } from '../../hooks/useData';
+import { allocateLoans, applyAutoAllocation, previewAutoAllocation } from '../../services/rmOps';
+import { getActiveRecoveryConfig } from '../../services/recoveryConfigOps';
+import { DEFAULT_WEIGHTS, EMPTY_SCOPE, WEIGHT_LABELS, isLiveLoan, type AllocationParams, type AllocationPlan, type AllocationWeights } from '../../services/rmEngine';
+import { AGEING_BUCKETS, ageingBucket } from '../../utils/classification';
+import { formatBDT, formatBDTCompact, formatDateTime } from '../../utils/format';
+import { lookupOptions, toOptions } from '../../utils/options';
+import { cn } from '../../utils/cn';
+
+type View = 'assigned' | 'auto' | 'history';
+const BORROWER_TYPES = ['Corporate', 'SME', 'Retail', 'Cards'];
+
+export function AllocationTab() {
+  const [view, setView] = useState<View>('assigned');
+  const data = useRmData();
+  return (
+    <div>
+      <Banner className="mb-3" title="How allocation works">
+        Moving an account changes the loan&apos;s Recovery Manager everywhere (monitoring, PTPs, tasks, visits and calls that are still open can move with it). Every move is written to the allocation history and the audit trail.
+      </Banner>
+      <SubTabs<View>
+        tabs={[
+          { key: 'assigned', label: 'Assigned accounts', count: data.loans.filter(isLiveLoan).length },
+          { key: 'auto', label: 'Automatic allocation (simulation)' },
+          { key: 'history', label: 'Allocation history', count: data.allocations.length },
+        ]}
+        active={view}
+        onChange={setView}
+      />
+      {view === 'assigned' && <AssignedView />}
+      {view === 'auto' && <AutoView />}
+      {view === 'history' && <HistoryView />}
+    </div>
+  );
+}
+
+/* --------------------------------- assigned accounts --------------------------------- */
+function AssignedView() {
+  const data = useRmData();
+  const refs = useRefs();
+  const act = useAct();
+  const [params] = useSearchParams();
+  const [target, setTarget] = useState<Loan | null>(null);
+  const [bulk, setBulk] = useState(false);
+  const activeRms = data.rms.filter((r) => r.status === 'Active');
+  const lastAlloc = useMemo(() => {
+    const m = new Map<string, Allocation>();
+    [...data.allocations].sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)).forEach((a) => m.set(a.loanId, a));
+    return m;
+  }, [data.allocations]);
+  const loans = data.loans.filter(isLiveLoan);
+  const initialRm = params.get('rm') ?? '';
+
+  const columns: Column<Loan>[] = [
+    { key: 'loan', header: 'Loan / borrower', accessor: (l) => refs.loanLabel(l.id), render: (l) => <LoanCell loanId={l.id} /> },
+    { key: 'product', header: 'Product' },
+    { key: 'type', header: 'Type', accessor: (l) => refs.customers.get(l.customerId)?.borrowerType },
+    { key: 'branch', header: 'Branch', accessor: (l) => refs.branchName(l.branchId) },
+    { key: 'dpd', header: 'DPD', align: 'right', accessor: (l) => l.dpd },
+    { key: 'class', header: 'Class', accessor: (l) => l.classification, render: (l) => <StatusBadge status={l.classification} /> },
+    { key: 'overdue', header: 'Overdue', align: 'right', accessor: (l) => l.overdue, render: (l) => formatBDT(l.overdue) },
+    { key: 'rm', header: 'Assigned RM', accessor: (l) => refs.rmName(l.rmId), render: (l) => { const rm = refs.rms.get(l.rmId); return <span className={rm?.status !== 'Active' ? 'text-red-600' : ''}>{refs.rmName(l.rmId)}{rm?.status !== 'Active' && ' (inactive)'}</span>; } },
+    { key: 'last', header: 'Last allocation', accessor: (l) => lastAlloc.get(l.id)?.createdAt ?? '', render: (l) => (lastAlloc.get(l.id) ? <span className="text-[11px] text-slate-500">{formatDateTime(lastAlloc.get(l.id)!.createdAt)}</span> : <span className="text-slate-400">—</span>) },
+  ];
+  const filters: FilterDef<Loan>[] = [
+    { key: 'rm', label: 'Recovery Manager', options: data.rms.map((r) => ({ value: r.id, label: r.name })), accessor: (l) => l.rmId },
+    { key: 'bucket', label: 'DPD bucket', options: AGEING_BUCKETS.map((b) => ({ value: b, label: `${b} days` })), accessor: (l) => ageingBucket(l.dpd) },
+    { key: 'region', label: 'Region', options: [...refs.regions.values()].map((r) => ({ value: r.id, label: r.name })), accessor: (l) => refs.branches.get(l.branchId)?.regionId },
+    { key: 'product', label: 'Product', options: lookupOptions('Loan Product'), accessor: (l) => l.product },
+    { key: 'type', label: 'Borrower type', options: toOptions(BORROWER_TYPES), accessor: (l) => refs.customers.get(l.customerId)?.borrowerType },
+  ];
+  const fields: FieldDef[] = [
+    { name: 'toRmId', label: 'Allocate to', type: 'select', required: true, span: 2, options: () => activeRms.filter((r) => r.id !== target?.rmId).map((r) => ({ value: r.id, label: `${r.name} – ${refs.branchName(r.branchId)} (${data.loans.filter((l) => l.rmId === r.id && isLiveLoan(l)).length} loans)` })) },
+    { name: 'reason', label: 'Reason', type: 'textarea', required: true, placeholder: 'Why is this account being moved?' },
+    { name: 'moveOpenItems', label: 'Move pending PTPs, open tasks, planned visits and scheduled calls to the new RM', type: 'checkbox', span: 2 },
+  ];
+  return (
+    <>
+      <DataTable
+        data={loans}
+        columns={columns}
+        filters={filters}
+        initialFilters={initialRm ? { rm: initialRm } : undefined}
+        exportName="assigned_accounts"
+        searchPlaceholder="Search account, borrower, RM…"
+        searchText={(l) => `${refs.loanLabel(l.id)} ${refs.rmName(l.rmId)}`}
+        defaultSort={{ key: 'dpd', dir: 'desc' }}
+        onRowClick={(l) => setTarget(l)}
+        toolbar={<button className="btn btn-secondary btn-sm" onClick={() => setBulk(true)}><Users size={14} /> Bulk reassign</button>}
+        actions={(l) => <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setTarget(l); }}><UserCog size={14} /> Allocate</button>}
+      />
+      <FormModal
+        open={!!target}
+        title={target?.rmId ? 'Allocate / reassign account' : 'Allocate account'}
+        subtitle={target ? `${target.accountNo} · ${refs.loanCustomer(target.id)} · currently ${refs.rmName(target.rmId)}` : undefined}
+        fields={fields}
+        defaultValues={{ moveOpenItems: true }}
+        submitLabel="Allocate"
+        onClose={() => setTarget(null)}
+        onSubmit={(v) => {
+          if (!target) return;
+          const ok = act(() => allocateLoans([target.id], String(v.toRmId), { method: 'Reassignment', reason: String(v.reason ?? ''), moveOpenItems: Boolean(v.moveOpenItems) }), 'Account reassigned', (r) => (r.moved ? `${target.accountNo} → ${refs.rmName(String(v.toRmId))}${r.openItemsMoved ? ` · ${r.openItemsMoved} open item(s) moved` : ''}` : r.skipped[0]?.why));
+          if (ok) setTarget(null);
+        }}
+      />
+      <BulkModal open={bulk} onClose={() => setBulk(false)} />
+    </>
+  );
+}
+
+function BulkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const data = useRmData();
+  const refs = useRefs();
+  const act = useAct();
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [bucket, setBucket] = useState('');
+  const [reason, setReason] = useState('');
+  const [moveOpen, setMoveOpen] = useState(true);
+  const ids = data.loans.filter((l) => isLiveLoan(l) && l.rmId === from && (!bucket || ageingBucket(l.dpd) === bucket)).map((l) => l.id);
+  const active = data.rms.filter((r) => r.status === 'Active');
+  const invalid = !from || !to || from === to || !reason.trim() || !ids.length;
+  const close = () => { setFrom(''); setTo(''); setBucket(''); setReason(''); onClose(); };
+  return (
+    <Modal
+      open={open}
+      onClose={close}
+      title="Bulk reassign accounts"
+      subtitle="Move every live account of one RM (optionally one DPD bucket) to another RM"
+      footer={
+        <>
+          <button className="btn btn-secondary" onClick={close}>Cancel</button>
+          <button
+            className="btn btn-primary"
+            disabled={invalid}
+            onClick={() => {
+              const ok = act(() => allocateLoans(ids, to, { method: 'Reassignment', reason, moveOpenItems: moveOpen }), 'Accounts reassigned', (r) => `${r.moved} account(s) moved to ${refs.rmName(to)}${r.skipped.length ? ` · ${r.skipped.length} skipped` : ''}`);
+              if (ok) close();
+            }}
+          >
+            Reassign {ids.length || ''} account(s)
+          </button>
+        </>
+      }
+    >
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label">From RM <span className="text-red-500">*</span></label>
+          <select className="input" value={from} onChange={(e) => setFrom(e.target.value)}>
+            <option value="">Select…</option>
+            {data.rms.map((r) => <option key={r.id} value={r.id}>{r.name}{r.status !== 'Active' ? ' (inactive)' : ''}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label">To RM <span className="text-red-500">*</span></label>
+          <select className="input" value={to} onChange={(e) => setTo(e.target.value)}>
+            <option value="">Select…</option>
+            {active.filter((r) => r.id !== from).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label">DPD bucket (optional)</label>
+          <select className="input" value={bucket} onChange={(e) => setBucket(e.target.value)}>
+            <option value="">All buckets</option>
+            {AGEING_BUCKETS.map((b) => <option key={b} value={b}>{b} days</option>)}
+          </select>
+        </div>
+        <div className="flex items-end text-xs text-slate-600">{from ? <span><b>{ids.length}</b> account(s) will move{ids.length ? ` (${formatBDTCompact(data.loans.filter((l) => ids.includes(l.id)).reduce((s, l) => s + l.outstanding, 0))} outstanding)` : ''}.</span> : 'Select the RM to move accounts from.'}</div>
+        <div className="sm:col-span-2">
+          <label className="label">Reason <span className="text-red-500">*</span></label>
+          <textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. RM on extended leave" />
+        </div>
+        <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" checked={moveOpen} onChange={(e) => setMoveOpen(e.target.checked)} className="h-4 w-4 rounded border-slate-300" /> Move pending PTPs, open tasks, planned visits and scheduled calls too</label>
+      </div>
+    </Modal>
+  );
+}
+
+/* --------------------------------- automatic (simulated) --------------------------------- */
+function AutoView() {
+  const data = useRmData();
+  const refs = useRefs();
+  const act = useAct();
+  const cfgRule = getActiveRecoveryConfig()?.autoAllocationRule;
+  const [weights, setWeights] = useState<AllocationWeights>(() =>
+    cfgRule
+      ? {
+          geography: cfgRule.geographyWeight,
+          borrowerType: cfgRule.borrowerTypeWeight,
+          product: cfgRule.productWeight,
+          dpdBucket: cfgRule.dpdBucketWeight,
+          workload: cfgRule.workloadWeight,
+          effectiveness: cfgRule.effectivenessWeight,
+        }
+      : { ...DEFAULT_WEIGHTS },
+  );
+  const [scope, setScope] = useState({ ...EMPTY_SCOPE });
+  const [margin, setMargin] = useState(() => cfgRule?.minScoreMargin ?? 4);
+  const [maxMoves, setMaxMoves] = useState(() => cfgRule?.maxMovesPerBatch ?? 25);
+  const [plan, setPlan] = useState<{ plan: AllocationPlan; params: AllocationParams } | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [confirm, setConfirm] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(() => cfgRule?.moveOpenItemsByDefault ?? true);
+  const branches = data.branches.filter((b) => !scope.regionId || b.regionId === scope.regionId);
+
+  const run = () => {
+    const params: AllocationParams = { weights, scope, margin, maxMoves };
+    const p = previewAutoAllocation(params);
+    setPlan({ plan: p, params });
+    setPicked(new Set(p.proposals.map((x) => x.loanId)));
+  };
+  const chosen = plan ? plan.plan.proposals.filter((p) => picked.has(p.loanId)) : [];
+  const loadChart = plan
+    ? plan.plan.before.map((b) => ({ name: refs.rmName(b.rmId).split(' ').slice(0, 2).join(' '), before: b.accounts, after: plan.plan.after.find((a) => a.rmId === b.rmId)?.accounts ?? 0 }))
+    : [];
+  const setScopeVal = (patch: Partial<typeof scope>) => { setScope((s) => ({ ...s, ...patch })); setPlan(null); };
+
+  return (
+    <div className="space-y-4">
+      <Banner tone="warning" title="Simulation only">
+        The automatic allocation scores every live account against every active RM using the weights below. Nothing changes until you review the proposals and press <b>Apply</b>.
+      </Banner>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Section title="Criteria weights" subtitle="Higher weight = that criterion matters more in the match score (0-40)">
+          <div className="space-y-2.5">
+            {(Object.keys(weights) as (keyof AllocationWeights)[]).map((k) => (
+              <label key={k} className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-0.5 text-xs text-slate-700">
+                <span>{WEIGHT_LABELS[k]}</span>
+                <span className="w-8 text-right font-semibold text-navy-800">{weights[k]}</span>
+                <input type="range" min={0} max={40} value={weights[k]} className="col-span-2 accent-navy-700" onChange={(e) => { setWeights({ ...weights, [k]: Number(e.target.value) }); setPlan(null); }} aria-label={WEIGHT_LABELS[k]} />
+              </label>
+            ))}
+            <div className="grid grid-cols-2 gap-3 pt-1">
+              <label className="text-xs text-slate-700">Move only if the new RM scores at least<input type="number" className="input mt-1" min={0} max={50} value={margin} onChange={(e) => { setMargin(Math.max(0, Number(e.target.value) || 0)); setPlan(null); }} /> points better</label>
+              <label className="text-xs text-slate-700">Maximum proposals<input type="number" className="input mt-1" min={1} max={200} value={maxMoves} onChange={(e) => { setMaxMoves(Math.min(200, Math.max(1, Number(e.target.value) || 1))); setPlan(null); }} /></label>
+            </div>
+          </div>
+        </Section>
+        <Section title="Accounts to consider" subtitle="Leave blank to evaluate the whole live portfolio">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ScopeSelect label="Region" value={scope.regionId} onChange={(v) => setScopeVal({ regionId: v, branchId: '' })} options={[...refs.regions.values()].map((r) => ({ value: r.id, label: r.name }))} />
+            <ScopeSelect label="Branch" value={scope.branchId} onChange={(v) => setScopeVal({ branchId: v })} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
+            <ScopeSelect label="Product" value={scope.product} onChange={(v) => setScopeVal({ product: v })} options={lookupOptions('Loan Product')} />
+            <ScopeSelect label="Borrower type" value={scope.borrowerType} onChange={(v) => setScopeVal({ borrowerType: v })} options={toOptions(BORROWER_TYPES)} />
+            <ScopeSelect label="DPD bucket" value={scope.dpdBucket} onChange={(v) => setScopeVal({ dpdBucket: v })} options={AGEING_BUCKETS.map((b) => ({ value: b, label: `${b} days` }))} />
+            <ScopeSelect label="Currently with RM" value={scope.fromRmId} onChange={(v) => setScopeVal({ fromRmId: v })} options={data.rms.map((r) => ({ value: r.id, label: r.name }))} />
+            <label className="flex items-center gap-2 text-xs text-slate-700 sm:col-span-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={scope.unassignedOnly} onChange={(e) => setScopeVal({ unassignedOnly: e.target.checked })} /> Only accounts whose RM is inactive</label>
+          </div>
+          <div className="mt-4 flex justify-end"><button className="btn btn-primary" onClick={run}><Play size={14} /> Run simulation</button></div>
+        </Section>
+      </div>
+
+      {plan && (
+        <>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <div className="card p-4 text-sm">
+              <h3 className="section-title mb-2">Simulation result</h3>
+              <div className="space-y-1 text-[13px]">
+                <div className="flex justify-between"><span className="text-slate-500">Accounts evaluated</span><b>{plan.plan.evaluated}</b></div>
+                <div className="flex justify-between"><span className="text-slate-500">Already best matched</span><b>{plan.plan.kept}</b></div>
+                <div className="flex justify-between"><span className="text-slate-500">Proposed moves</span><b className="text-navy-800">{plan.plan.proposals.length}</b></div>
+                <div className="flex justify-between"><span className="text-slate-500">Selected to apply</span><b>{chosen.length}</b></div>
+              </div>
+              <button className="btn btn-primary mt-3 w-full" disabled={!chosen.length} onClick={() => setConfirm(true)}><Shuffle size={14} /> Apply {chosen.length} selected move(s)</button>
+            </div>
+            <div className="lg:col-span-2">
+              <BarChartCard title="RM workload – before and after" subtitle="Live accounts per RM if the selected proposals were applied" data={loadChart} xKey="name" series={[{ key: 'before', label: 'Before', color: '#cbd5e1' }, { key: 'after', label: 'After', color: '#173a74' }]} height={220} />
+            </div>
+          </div>
+          <div className="card overflow-hidden">
+            <div className="flex items-center justify-between border-b border-slate-200 px-4 py-2.5">
+              <h3 className="section-title">Proposed moves</h3>
+              <div className="flex gap-2 text-xs">
+                <button className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set(plan.plan.proposals.map((p) => p.loanId)))}>Select all</button>
+                <button className="btn btn-ghost btn-sm" onClick={() => setPicked(new Set())}>Clear</button>
+              </div>
+            </div>
+            {plan.plan.proposals.length === 0 ? (
+              <p className="px-4 py-8 text-center text-xs text-slate-500">No account would be a clearly better fit with another RM under these weights and margin. Lower the margin or change the weights to explore other outcomes.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500">
+                    <tr><th className="w-8 px-3 py-2" /><th className="px-3 py-2">Account / borrower</th><th className="px-3 py-2">Move</th><th className="px-3 py-2 text-right">Score</th><th className="px-3 py-2">Why</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {plan.plan.proposals.map((p) => (
+                      <tr key={p.loanId} className={cn(picked.has(p.loanId) ? 'bg-white' : 'bg-slate-50/60 text-slate-400')}>
+                        <td className="px-3 py-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={picked.has(p.loanId)} aria-label={`Select ${refs.loanAccount(p.loanId)}`} onChange={(e) => { const n = new Set(picked); if (e.target.checked) n.add(p.loanId); else n.delete(p.loanId); setPicked(n); }} /></td>
+                        <td className="px-3 py-2"><LoanCell loanId={p.loanId} /></td>
+                        <td className="px-3 py-2"><span className="inline-flex items-center gap-1.5">{refs.rmName(p.fromRmId)} <ArrowRight size={12} /> <b className="text-navy-800">{refs.rmName(p.toRmId)}</b></span></td>
+                        <td className="px-3 py-2 text-right tabular-nums">{p.fromScore} → <b className="text-emerald-700">{p.toScore}</b></td>
+                        <td className="px-3 py-2 text-slate-600">{p.reason}<div className="mt-0.5 text-[10px] text-slate-400">{p.breakdown.map((b) => `${b.label} ${b.points}`).join(' · ')}</div></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      <Modal
+        open={confirm}
+        title="Apply automatic allocation"
+        subtitle={`${chosen.length} account(s) will be reassigned`}
+        onClose={() => setConfirm(false)}
+        footer={
+          <>
+            <button className="btn btn-secondary" onClick={() => setConfirm(false)}>Cancel</button>
+            <button
+              className="btn btn-primary"
+              onClick={() => {
+                if (!plan) return;
+                const ok = act(() => applyAutoAllocation(chosen, plan.params, moveOpen), 'Automatic allocation applied', (r) => `${r.moved} account(s) moved${r.openItemsMoved ? ` · ${r.openItemsMoved} open item(s) moved` : ''}`);
+                if (ok) { setConfirm(false); setPlan(null); setPicked(new Set()); }
+              }}
+            >
+              Apply allocation
+            </button>
+          </>
+        }
+      >
+        <p className="mb-3 text-sm text-slate-600">This writes the new RM to each loan and records one allocation-history entry per account (method <b>Automatic</b>, with the score and the weights used).</p>
+        <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={moveOpen} onChange={(e) => setMoveOpen(e.target.checked)} className="h-4 w-4 rounded border-slate-300" /> Move pending PTPs, open tasks, planned visits and scheduled calls with the accounts</label>
+      </Modal>
+    </div>
+  );
+}
+
+function ScopeSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (v: string) => void; options: { value: string; label: string }[] }) {
+  return (
+    <label className="text-xs text-slate-700">
+      {label}
+      <select className="input mt-1" value={value} onChange={(e) => onChange(e.target.value)}>
+        <option value="">All</option>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </label>
+  );
+}
+
+/* --------------------------------- history --------------------------------- */
+function HistoryView() {
+  const data = useRmData();
+  const refs = useRefs();
+  const columns: Column<Allocation>[] = [
+    { key: 'when', header: 'When', accessor: (a) => a.createdAt, render: (a) => formatDateTime(a.createdAt) },
+    { key: 'loan', header: 'Loan / borrower', accessor: (a) => refs.loanLabel(a.loanId), render: (a) => <LoanCell loanId={a.loanId} /> },
+    { key: 'move', header: 'From → To', accessor: (a) => `${refs.rmName(a.fromRmId)} ${refs.rmName(a.toRmId)}`, render: (a) => <span className="inline-flex items-center gap-1.5">{a.fromRmId ? refs.rmName(a.fromRmId) : <i className="text-slate-400">unassigned</i>} <ArrowRight size={12} /> <b className="text-navy-800">{refs.rmName(a.toRmId)}</b></span> },
+    { key: 'method', header: 'Method', render: (a) => <StatusBadge status={a.method} /> },
+    { key: 'reason', header: 'Reason', render: (a) => <span className="line-clamp-2 max-w-xs text-slate-700" title={a.criteria ?? a.reason}>{a.reason}</span> },
+    { key: 'score', header: 'Score', align: 'right', accessor: (a) => a.score ?? '', render: (a) => (a.score !== undefined ? a.score : '—') },
+    { key: 'items', header: 'Open items moved', align: 'right', accessor: (a) => a.movedOpenItems ?? 0 },
+    { key: 'by', header: 'Allocated by', accessor: (a) => a.allocatedByName },
+    { key: 'batch', header: 'Batch', accessor: (a) => a.batchId ?? '', render: (a) => <span className="text-[11px] text-slate-500">{a.batchId ?? '—'}</span> },
+  ];
+  const filters: FilterDef<Allocation>[] = [
+    { key: 'method', label: 'Method', options: toOptions(['Manual', 'Reassignment', 'Automatic']), accessor: (a) => a.method },
+    { key: 'to', label: 'New RM', options: data.rms.map((r) => ({ value: r.id, label: r.name })), accessor: (a) => a.toRmId },
+    { key: 'from', label: 'Previous RM', options: data.rms.map((r) => ({ value: r.id, label: r.name })), accessor: (a) => a.fromRmId },
+  ];
+  return <DataTable data={data.allocations} columns={columns} filters={filters} dateFilter={{ label: 'Allocated', accessor: (a) => a.createdAt }} exportName="allocation_history" searchPlaceholder="Search account, borrower, RM…" searchText={(a) => `${refs.loanLabel(a.loanId)} ${refs.rmName(a.toRmId)} ${refs.rmName(a.fromRmId)} ${a.reason}`} defaultSort={{ key: 'when', dir: 'desc' }} emptyMessage="No allocation has been recorded yet." />;
+}

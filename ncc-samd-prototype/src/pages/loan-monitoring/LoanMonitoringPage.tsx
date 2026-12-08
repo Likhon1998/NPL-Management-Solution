@@ -1,0 +1,57 @@
+import { BarChart3, BellRing, FileUp, History, LineChart, Table2, Users } from 'lucide-react';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { ModulePage } from '../../components/common/PageHeader';
+import { TabbedPanels } from '../../components/common/Tabs';
+import { useCollection } from '../../hooks/useData';
+import { PortfolioDashboardTab } from './PortfolioDashboardTab';
+import { LoanAccountsTab } from './LoanAccountsTab';
+import { BorrowerSearchTab } from './BorrowerSearchTab';
+import { DpdTrackingTab } from './DpdTrackingTab';
+import { EarlyWarningsTab } from './EarlyWarningsTab';
+import { CbsImportTab } from './CbsImportTab';
+import { UploadHistoryTab } from './UploadHistoryTab';
+
+/** Tabs renamed in the Loan Monitoring rebuild – old deep links keep working. */
+const LEGACY_TABS: Record<string, string> = { overview: 'dashboard', portfolio: 'accounts', customers: 'borrowers' };
+
+export function LoanMonitoringPage() {
+  const [params] = useSearchParams();
+  const loans = useCollection('loans');
+  const warnings = useCollection('early_warnings');
+  const imports = useCollection('cbs_imports');
+  const tab = params.get('tab') ?? '';
+  const open = params.get('open');
+
+  if (tab === 'portfolio' && open?.startsWith('LN-')) return <Navigate to={`/loan-monitoring/loans/${open}`} replace />;
+  if (LEGACY_TABS[tab]) {
+    const next = new URLSearchParams(params);
+    next.set('tab', LEGACY_TABS[tab]);
+    return <Navigate to={`/loan-monitoring?${next.toString()}`} replace />;
+  }
+
+  const activeAlerts = warnings.filter((w) => w.status !== 'Resolved').length;
+  return (
+    <ModulePage moduleKey="loan-monitoring">
+      <TabbedPanels
+        tabs={[
+          { key: 'dashboard', label: 'Portfolio Dashboard', icon: BarChart3 },
+          { key: 'accounts', label: 'Loan Accounts', icon: Table2, count: loans.length },
+          { key: 'borrowers', label: 'Borrower Search', icon: Users },
+          { key: 'dpd', label: 'DPD Tracking', icon: LineChart },
+          { key: 'alerts', label: 'Early Warnings', icon: BellRing, count: activeAlerts },
+          { key: 'import', label: 'CBS Import', icon: FileUp },
+          { key: 'history', label: 'Upload History', icon: History, count: imports.length },
+        ]}
+        panels={{
+          dashboard: <PortfolioDashboardTab />,
+          accounts: <LoanAccountsTab />,
+          borrowers: <BorrowerSearchTab />,
+          dpd: <DpdTrackingTab />,
+          alerts: <EarlyWarningsTab />,
+          import: <CbsImportTab />,
+          history: <UploadHistoryTab />,
+        }}
+      />
+    </ModulePage>
+  );
+}

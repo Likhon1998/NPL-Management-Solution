@@ -1,0 +1,1159 @@
+@import 'tailwindcss';
+
+/*
+ * NCC Bank PLC brand tokens – taken from www.nccbank.com.bd:
+ *   body font   Verdana, Helvetica, sans-serif @ 13px, text #333
+ *   brand blue  #004e87 (headings, links)   nav gradient #315d9f -> #1c3c6c
+ *   button blue #3155a5   footer gradient #001526 -> #0c4da2   copyright bar #01172a
+ *   accent red  #ff0000 (heading underline) / #ce1f25
+ */
+@theme {
+  --font-sans: Verdana, Helvetica, Arial, 'Noto Sans Bengali', sans-serif;
+  --color-navy-50: #eef4fa;
+  --color-navy-100: #d8e6f3;
+  --color-navy-200: #b1cde7;
+  --color-navy-300: #7eaad4;
+  --color-navy-400: #4a80b8;
+  --color-navy-500: #1f69a5;
+  --color-navy-600: #0a5c9b;
+  --color-navy-700: #004e87;
+  --color-navy-800: #1c3c6c;
+  --color-navy-900: #001526;
+  --color-navy-950: #01172a;
+  --color-ncc-button: #3155a5;
+  --color-ncc-button-hover: #1a3660;
+  --color-ncc-red: #ce1f25;
+  /* nccbank.com.bd navigation + dropdown palette (header-default.css) */
+  --color-ncc-nav-top: #1c3c6c;
+  --color-ncc-nav-bottom: #315d9f;
+  --color-ncc-drop-top: #0c4da2;
+  --color-ncc-drop-bottom: #001526;
+  --color-ncc-drop-border: #004e87;
+  --color-ncc-drop-divider: #083d80;
+  --color-ncc-drop-hover: #adc9ea;
+  --color-ncc-focus: #ff6347;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #ffffff;
+  color: #333333;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* soft canvas so white cards read as raised panels */
+.app-scroll {
+  background: linear-gradient(180deg, #eaf0f8 0%, #e0eaf5 100%);
+}
+html[data-bank='nrb'] .app-scroll {
+  background: linear-gradient(180deg, #eaf0f8 0%, #dfe9f4 100%);
+}
+
+/* ---------- Reusable component classes ---------- */
+@layer components {
+  .card {
+    @apply border bg-white;
+    border-color: #b7cbe3;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 1px 3px rgba(13, 42, 84, 0.08),
+      0 14px 30px -14px rgba(13, 42, 84, 0.30);
+  }
+  /* cards settle in softly when a panel opens */
+  @keyframes card-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.995);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+  .card {
+    animation: card-in 0.38s cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+  }
+  /* gentle stagger so tiles in a grid arrive in sequence */
+  .grid > .card:nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .grid > .card:nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .grid > .card:nth-child(4) {
+    animation-delay: 0.15s;
+  }
+  .grid > .card:nth-child(5) {
+    animation-delay: 0.2s;
+  }
+  .grid > .card:nth-child(6) {
+    animation-delay: 0.25s;
+  }
+  .grid > .card:nth-child(7) {
+    animation-delay: 0.3s;
+  }
+  .grid > .card:nth-child(8) {
+    animation-delay: 0.35s;
+  }
+  /* interactive cards (KPI tiles, clickable panels) lift gently on hover */
+  .card-hover {
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease,
+      border-color 0.18s ease;
+  }
+  .card-hover:hover {
+    transform: translateY(-2px);
+    border-color: #7fa5cf;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 3px 6px rgba(13, 42, 84, 0.08),
+      0 22px 40px -16px rgba(13, 42, 84, 0.42);
+  }
+  .card-hover:focus-visible {
+    outline: 2px solid var(--color-navy-500);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .card {
+      animation: none;
+    }
+    .card-hover {
+      transition: none;
+    }
+    .card-hover:hover {
+      transform: none;
+    }
+    .stat-icon {
+      transition: none;
+    }
+    .card-hover:hover .stat-icon {
+      transform: none;
+    }
+  }
+  /* KPI / stat tile: light pastel icon chip, compact professional layout */
+  .stat-icon {
+    box-shadow: inset 0 0 0 1px rgba(13, 42, 84, 0.06);
+    transition: transform 0.18s ease;
+  }
+  .card-hover:hover .stat-icon,
+  a:hover > .stat-icon {
+    transform: scale(1.08);
+  }
+  /* chart / panel header band */
+  .chart-card-head {
+    border-bottom: 1px solid #c3d5ea;
+    background: linear-gradient(180deg, #e7f0fa 0%, #f8fbfe 100%);
+    border-top-left-radius: 9px;
+    border-top-right-radius: 9px;
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 rounded-[5px] px-3.5 py-2 text-[13px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-navy-500 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply bg-ncc-button text-white shadow-sm hover:bg-ncc-button-hover;
+  }
+  .btn-secondary {
+    @apply border border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50;
+  }
+  .btn-danger {
+    @apply bg-red-600 text-white shadow-sm hover:bg-red-700;
+  }
+  .btn-success {
+    @apply bg-emerald-600 text-white shadow-sm hover:bg-emerald-700;
+  }
+  .btn-ghost {
+    @apply text-slate-600 hover:bg-slate-100;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+  .btn-icon {
+    @apply inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-navy-700 focus-visible:outline-2 focus-visible:outline-navy-500;
+  }
+  .input {
+    @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-navy-500 focus:outline-none focus:ring-2 focus:ring-navy-100 disabled:bg-slate-100 disabled:text-slate-500;
+  }
+  .input-error {
+    @apply border-red-400 focus:border-red-500 focus:ring-red-100;
+  }
+  .label {
+    @apply mb-1 block text-xs font-semibold text-slate-600;
+  }
+  .th {
+    @apply whitespace-nowrap border-b-2 border-navy-800 px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-wide text-navy-800;
+    background: linear-gradient(180deg, #e8f1fa 0%, #dce9f6 100%);
+  }
+  .td {
+    @apply border-b border-slate-100 px-3 py-2 text-[13px] text-slate-700;
+  }
+  .section-title {
+    @apply text-sm font-bold text-navy-900;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    letter-spacing: 0.01em;
+  }
+  .section-title::before {
+    content: '';
+    flex: none;
+    width: 4px;
+    height: 16px;
+    border-radius: 2px;
+    background: linear-gradient(180deg, #ce1f25 0%, #1f69a5 100%);
+    box-shadow: 0 1px 3px rgba(13, 42, 84, 0.25);
+  }
+  /* NCC website section heading: blue uppercase text over a short red rule */
+  .ncc-heading {
+    @apply inline-block border-b-2 border-red-600 pb-1 font-bold uppercase text-navy-700;
+    border-bottom-left-radius: 8px;
+    border-bottom-right-radius: 8px;
+  }
+  /* navigation bar – exact gradient + border from nccbank.com.bd (.header .navbar-default) */
+  .ncc-navbar {
+    background-image: linear-gradient(0deg, #315d9f 0%, #1c3c6c 100%);
+    border-bottom: 2px solid #1c3c6c;
+  }
+  /* dropdown panel – exact look of nccbank.com.bd (.header .dropdown-menu) */
+  .ncc-dropdown {
+    border: 2px solid #004e87;
+    background: linear-gradient(#0c4da2 1%, #001526 100%);
+    color: #fff;
+  }
+  .ncc-dropdown-item {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 15px;
+    text-align: left;
+    font-size: 13px;
+    color: #fff;
+    border-bottom: 1px solid #083d80;
+    transition: background-color 0.1s ease-in-out, color 0.1s ease-in-out;
+  }
+  /* no divider under the final item (items may be direct children, or wrapped in li / div) */
+  .ncc-dropdown > .ncc-dropdown-item:last-child,
+  .ncc-dropdown > :last-child > .ncc-dropdown-item {
+    border-bottom: 0;
+  }
+  .ncc-dropdown-item:hover:not(:disabled),
+  .ncc-dropdown-item.is-active,
+  .ncc-dropdown-item[aria-selected='true'] {
+    background: #adc9ea;
+    color: #000;
+  }
+  .ncc-dropdown-item.is-danger {
+    color: #ffb4b8;
+  }
+  .ncc-dropdown-item.is-danger:hover:not(:disabled) {
+    background: #adc9ea;
+    color: #8a0f15;
+  }
+  /* popover menus: wheel/touch stays inside the menu, visible slim scrollbar on the dark panel */
+  .ncc-pop-menu {
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.38) transparent;
+  }
+  .ncc-pop-menu::-webkit-scrollbar {
+    width: 8px;
+  }
+  .ncc-pop-menu::-webkit-scrollbar-track {
+    background: rgba(255, 255, 255, 0.06);
+  }
+  .ncc-pop-menu::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.35);
+    border-radius: 8px;
+  }
+  .ncc-pop-menu::-webkit-scrollbar-thumb:hover {
+    background: rgba(255, 255, 255, 0.55);
+  }
+  /* module sidebar – vertical navy, separate from the old horizontal nav gradient */
+  .ncc-side-col {
+    width: 240px;
+    flex: 0 0 240px;
+    transition: width 0.15s cubic-bezier(0.4, 0, 0.2, 1), flex-basis 0.15s cubic-bezier(0.4, 0, 0.2, 1), padding-left 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  /*
+   * Collapsed = icon rail. The icons sit at the same x-position in both states
+   * (10px list padding + 8px item padding + 28px icon + 18px = 66px rail), the inner panel keeps its
+   * full width and is only clipped, so nothing re-wraps or jumps while the width animates.
+   */
+  .ncc-side-col.is-collapsed {
+    width: 66px;
+    flex-basis: 66px;
+  }
+  .ncc-side-inner {
+    width: 238px;
+  }
+  /* header logo cell: the swirl mark stays put while the wordmark is clipped away */
+  .ncc-logo-cell {
+    padding-left: 59px;
+    overflow: hidden;
+  }
+  .ncc-logo-cell.is-collapsed {
+    padding-left: 8px;
+  }
+  .ncc-logo-clip {
+    width: 149px;
+    flex-shrink: 0;
+    overflow: hidden;
+    transition: width 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+  .ncc-logo-cell.is-collapsed .ncc-logo-clip {
+    width: 50px;
+  }
+  .ncc-side-label {
+    transition: opacity 0.12s ease 0.05s;
+  }
+  .ncc-side-col.is-collapsed .ncc-side-label {
+    opacity: 0;
+    transition-delay: 0s;
+  }
+  .ncc-side-link,
+  .ncc-side-group {
+    position: relative;
+    overflow: hidden;
+    white-space: nowrap;
+    transition: width 0.15s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.15s ease, color 0.15s ease;
+  }
+  .ncc-side-col.is-collapsed .ncc-side-link,
+  .ncc-side-col.is-collapsed .ncc-side-group {
+    width: 44px;
+  }
+  .ncc-rail-dot {
+    position: absolute;
+    top: 4px;
+    right: 5px;
+    height: 8px;
+    width: 8px;
+    border-radius: 9999px;
+    background: #ce1f25;
+    box-shadow: 0 0 0 2px #2a5190;
+    opacity: 0;
+    transition: opacity 0.1s ease;
+  }
+  .ncc-side-col.is-collapsed .ncc-rail-dot {
+    opacity: 1;
+    transition-delay: 0.1s;
+  }
+  .ncc-side-toggle {
+    display: inline-flex;
+    height: 26px;
+    width: 26px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 9999px;
+    border: 2px solid #1c3c6c;
+    background: #fff;
+    color: #004e87;
+    box-shadow: 0 2px 6px rgba(0, 21, 38, 0.35);
+    transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  }
+  .ncc-side-toggle:hover {
+    background: #004e87;
+    color: #fff;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ncc-side-col {
+      transition: none;
+    }
+  }
+  .ncc-brand-short,
+  .ncc-brand-full {
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .ncc-brand-short {
+      display: block;
+    }
+  }
+  .ncc-user-meta {
+    display: none;
+  }
+  @media (min-width: 1360px) {
+    .ncc-brand-short {
+      display: none;
+    }
+    .ncc-brand-full {
+      display: block;
+    }
+    .ncc-user-meta {
+      display: block;
+    }
+  }
+  .ncc-sidebar {
+    background-image: linear-gradient(0deg, #315d9f 0%, #1c3c6c 100%);
+    border-right: 2px solid #1c3c6c;
+    color: #fff;
+  }
+  .ncc-sidebar-scroll {
+    scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+  }
+  .ncc-side-icon {
+    display: inline-flex;
+    height: 28px;
+    width: 28px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 7px;
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+  /* top-level items behave like the website's uppercase white nav items */
+  .ncc-side-link,
+  .ncc-side-group {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+    border-radius: 0;
+    padding: 7px 8px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: #fff;
+  }
+  .ncc-side-link:hover,
+  .ncc-side-group:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+  /* active top-level item = the website's active nav colour #004E87 on white text */
+  .ncc-side-link.is-active {
+    background: #004e87;
+    color: #fff;
+    box-shadow: inset 3px 0 0 #ce1f25;
+  }
+  .ncc-side-group.is-open {
+    background: rgba(0, 0, 0, 0.12);
+  }
+  .ncc-side-group.is-active .ncc-side-icon {
+    background: #004e87;
+  }
+  /* the expanded list is the website's dropdown panel */
+  .ncc-side-list {
+    margin: 4px 6px 8px;
+  }
+  /* smooth accordion: height animates between 0 and content size */
+  .ncc-side-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 0.16s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.12s ease;
+  }
+  .ncc-side-panel > div {
+    min-height: 0;
+    overflow: hidden;
+  }
+  .ncc-side-panel.is-open {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ncc-side-panel {
+      transition: none;
+    }
+  }
+  .ncc-side-child-icon {
+    opacity: 0.85;
+  }
+  .ncc-footer {
+    background-image: linear-gradient(180deg, #001526 1%, #0c4da2 100%);
+  }
+  .ncc-side-kicker {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  .ncc-accent-bar {
+    height: 3px;
+    width: 2rem;
+    border-radius: 9999px;
+    background: #ce1f25;
+  }
+  .ncc-side-foot,
+  .ncc-copyright {
+    background: #01172a;
+  }
+  /* discreet developer format switch – intentionally quiet, no brand colours or names */
+  .bank-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid #e2e8f0;
+    background: transparent;
+    color: #94a3b8;
+  }
+  .bank-toggle > span {
+    font-size: 9px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 0 3px;
+  }
+  .bank-toggle button {
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #94a3b8;
+  }
+  .bank-toggle button[aria-pressed='true'] {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 700;
+  }
+}
+
+/* icons inside website-style dropdowns always follow the item text colour (readable on the dark panel) */
+.ncc-dropdown-item svg {
+  color: currentColor !important;
+}
+
+/* keyboard focus ring – same as nccbank.com.bd (a:focus-visible, button:focus-visible) */
+a:focus-visible,
+button:focus-visible {
+  outline: none;
+  box-shadow: 0 0 5px 3px #ff6347;
+}
+
+/*
+ * Native <select> lists use the website's dropdown look (dark blue gradient, #004E87 border,
+ * #ADC9EA hover). Browsers without customizable selects keep the standard native list.
+ */
+select {
+  accent-color: #004e87;
+}
+@supports (appearance: base-select) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+  /* Keep closed select single-line so long option labels never spill onto fields below */
+  select:not([multiple]):not([size]) {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  select:not([multiple]):not([size])::picker-icon {
+    color: #64748b;
+    transition: rotate 0.15s ease;
+  }
+  select:not([multiple]):not([size]):open::picker-icon {
+    rotate: 180deg;
+  }
+  select:not([multiple]):not([size])::picker(select) {
+    border: 2px solid #004e87;
+    border-radius: 0;
+    padding: 0;
+    margin-block: 2px;
+    background: linear-gradient(#0c4da2 1%, #001526 100%);
+    color: #fff;
+    box-shadow: 0 12px 28px rgba(1, 23, 42, 0.35);
+    max-height: min(22rem, 60vh);
+  }
+  select:not([multiple]):not([size]) option {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    padding: 6px 12px;
+    font-size: 13px;
+    color: #fff;
+    background: transparent;
+    border-bottom: 1px solid #083d80;
+  }
+  select:not([multiple]):not([size]) option:last-child {
+    border-bottom: 0;
+  }
+  select:not([multiple]):not([size]) option:hover,
+  select:not([multiple]):not([size]) option:focus-visible,
+  select:not([multiple]):not([size]) option:checked {
+    background: #adc9ea;
+    color: #000;
+  }
+  select:not([multiple]):not([size]) option::checkmark {
+    display: none;
+  }
+}
+
+/* custom scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+.ncc-sidebar-scroll {
+  scrollbar-color: rgba(255, 255, 255, 0.28) transparent;
+}
+
+@keyframes slide-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes pop-in {
+  from {
+    transform: translateY(8px) scale(0.98);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+.anim-slide-in {
+  animation: slide-in-right 0.18s ease-out;
+}
+.anim-fade {
+  animation: fade-in 0.15s ease-out;
+}
+.anim-pop {
+  animation: pop-in 0.16s ease-out;
+}
+
+.ncc-container {
+  max-width: 1400px;
+}
+
+html[data-wide='true'] .ncc-container {
+  max-width: none;
+}
+
+/*
+ * NRB Bank PLC format, taken from www.nrbbankbd.com (theme nrbdev/style.css):
+ *   Open Sans, 12pt, text #000
+ *   red #e31937, blues #004a90 / #095095 / #012e58 / #0b4d80
+ *   header band #d9dbe8, dropdown #012e58, footer #004a90
+ *   buttons uppercase, 20px radius; headings carry a 6px red bar
+ */
+html[data-bank='nrb'] {
+  --font-sans: 'Open Sans', 'Noto Sans Bengali', sans-serif;
+  --color-navy-50: #f4f7fb;
+  --color-navy-100: #e4eef6;
+  --color-navy-200: #c5d7e8;
+  --color-navy-300: #8eb4d4;
+  --color-navy-400: #4d86b8;
+  --color-navy-500: #0b4d80;
+  --color-navy-600: #095095;
+  --color-navy-700: #004a90;
+  --color-navy-800: #012e58;
+  --color-navy-900: #01243f;
+  --color-navy-950: #01182b;
+  --color-ncc-button: #e31937;
+  --color-ncc-button-hover: #901d2e;
+  --color-ncc-red: #e31937;
+}
+html[data-bank='nrb'] body {
+  font-size: 16px;
+  line-height: 1.45;
+  color: #000;
+  letter-spacing: 0.01em;
+}
+html[data-bank='nrb'] .card {
+  border-radius: 12px;
+  border-color: #aec6de;
+  background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 1px 3px rgba(1, 46, 88, 0.09),
+    0 14px 30px -14px rgba(1, 46, 88, 0.32);
+}
+html[data-bank='nrb'] .card-hover:hover {
+  border-color: #6f9ec7;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 3px 6px rgba(1, 46, 88, 0.09),
+    0 22px 40px -16px rgba(1, 46, 88, 0.45);
+}
+html[data-bank='nrb'] .section-title::before {
+  background: linear-gradient(180deg, #e31937 0%, #004a90 100%);
+}
+html[data-bank='nrb'] .chart-card-head {
+  border-bottom-color: #b9d0e6;
+  background: linear-gradient(180deg, #e4effa 0%, #f7fbfe 100%);
+  border-top-left-radius: 11px;
+  border-top-right-radius: 11px;
+}
+html[data-bank='nrb'] .btn {
+  border-radius: 20px;
+  padding: 0.55rem 1.15rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+html[data-bank='nrb'] .btn-sm {
+  border-radius: 16px;
+  padding: 0.35rem 0.75rem;
+}
+html[data-bank='nrb'] .btn-icon {
+  border-radius: 10px;
+}
+html[data-bank='nrb'] .input,
+html[data-bank='nrb'] select,
+html[data-bank='nrb'] textarea {
+  border-radius: 10px;
+  border-color: #c8d4e0;
+  min-height: 40px;
+  box-shadow: inset 0 1px 3px rgba(1, 46, 88, 0.08);
+}
+html[data-bank='nrb'] .label {
+  color: #012e58;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+/* NRB headings: black, extra-bold, with the site's short 70x6 red bar underneath */
+html[data-bank='nrb'] .ncc-heading {
+  position: relative;
+  border-bottom: 0;
+  border-radius: 0;
+  padding-bottom: 10px;
+  color: #000;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+html[data-bank='nrb'] .ncc-heading::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 70px;
+  height: 6px;
+  background: #e31937;
+}
+html[data-bank='nrb'] .section-title {
+  color: #012e58;
+  letter-spacing: 0.02em;
+}
+html[data-bank='nrb'] .th {
+  background: #03274b;
+  color: #fff;
+  border-bottom: 3px solid #e31937;
+  letter-spacing: 0.06em;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+html[data-bank='nrb'] .td {
+  color: #111;
+  font-size: 14px;
+  padding-top: 11px;
+  padding-bottom: 11px;
+}
+html[data-bank='nrb'] .ncc-navbar {
+  background: #004a90;
+  border-bottom: 4px solid #e31937;
+}
+html[data-bank='nrb'] .ncc-sidebar {
+  background: #fff;
+  border-right: 1px solid #d9dbe8;
+  color: #515151;
+}
+html[data-bank='nrb'] .ncc-side-kicker {
+  color: #515151;
+}
+html[data-bank='nrb'] .ncc-accent-bar {
+  height: 6px;
+  width: 42px;
+  border-radius: 0;
+  background: #e31937;
+}
+html[data-bank='nrb'] .ncc-side-icon {
+  background: #eef2f8;
+  color: #004a90;
+  border-radius: 8px;
+}
+html[data-bank='nrb'] .ncc-side-link,
+html[data-bank='nrb'] .ncc-side-group {
+  color: #515151;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 9px 10px;
+}
+html[data-bank='nrb'] .ncc-side-link:hover,
+html[data-bank='nrb'] .ncc-side-group:hover {
+  background: #f4f6fb;
+  color: #095095;
+}
+html[data-bank='nrb'] .ncc-side-link.is-active {
+  background: #e8f1f8;
+  color: #004a90;
+  box-shadow: inset 4px 0 0 #e31937;
+}
+html[data-bank='nrb'] .ncc-side-group.is-open {
+  background: #f4f6fa;
+  color: #095095;
+}
+html[data-bank='nrb'] .ncc-side-group.is-active .ncc-side-icon {
+  background: #e31937;
+  color: #fff;
+}
+/* dropdown panel – nrbbankbd.com .dropdown-menu: solid #012E58, 5px vertical padding, soft shadow */
+html[data-bank='nrb'] .ncc-dropdown {
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 0 0 4px 4px;
+  background: #012e58;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.175);
+  padding: 5px 0;
+}
+html[data-bank='nrb'] .ncc-dropdown-item {
+  font-weight: 700;
+  font-size: 13.333px;
+  line-height: 20pt;
+  padding: 3px 20px;
+  border-bottom: 0;
+}
+html[data-bank='nrb'] .ncc-dropdown-item > span {
+  line-height: 1.35;
+}
+html[data-bank='nrb'] .ncc-dropdown-item:hover:not(:disabled) {
+  background: #0b4d80;
+  color: #fff;
+  box-shadow: inset 3px 0 0 #e31937;
+}
+html[data-bank='nrb'] .ncc-dropdown-item.is-active,
+html[data-bank='nrb'] .ncc-dropdown-item[aria-selected='true'] {
+  background: #e31937;
+  color: #fff;
+}
+html[data-bank='nrb'] .ncc-dropdown .border-\[\#004e87\] {
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+html[data-bank='nrb'] .ncc-dropdown-item.is-danger,
+html[data-bank='nrb'] .ncc-dropdown-item.is-danger:hover:not(:disabled) {
+  color: #ffd0d6;
+}
+html[data-bank='nrb'] .ncc-side-foot {
+  background: #004a90;
+}
+html[data-bank='nrb'] .ncc-footer {
+  background: #004a90;
+}
+html[data-bank='nrb'] .ncc-footer h2 {
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: capitalize;
+}
+html[data-bank='nrb'] .ncc-copyright {
+  background: #012e58;
+}
+html[data-bank='nrb'] .ncc-side-toggle {
+  border-color: #e31937;
+  color: #004a90;
+}
+html[data-bank='nrb'] .ncc-side-toggle:hover {
+  background: #e31937;
+  color: #fff;
+}
+html[data-bank='nrb'] .ncc-rail-dot {
+  background: #e31937;
+  box-shadow: 0 0 0 2px #fff;
+}
+html[data-bank='nrb'] .ncc-logo-cell {
+  padding-left: 16px;
+}
+html[data-bank='nrb'] .ncc-logo-clip {
+  width: 224px;
+}
+html[data-bank='nrb'] .ncc-logo-cell.is-collapsed {
+  padding-left: 16px;
+}
+html[data-bank='nrb'] .ncc-logo-cell.is-collapsed .ncc-logo-clip {
+  width: 32px;
+}
+html[data-bank='nrb'] .ncc-sidebar-scroll {
+  scrollbar-color: #c5ced8 transparent;
+}
+html[data-bank='nrb'] .bg-\[\#ce1f25\] {
+  background-color: #e31937;
+}
+html[data-bank='nrb'] .border-\[\#eeeeee\] {
+  border-color: #d9dbe8;
+}
+html[data-bank='nrb'] .border-\[\#004e87\] {
+  border-color: #e31937;
+}
+html[data-bank='nrb'] a:focus-visible,
+html[data-bank='nrb'] button:focus-visible {
+  box-shadow: 0 0 0 3px rgba(0, 128, 255, 0.45);
+}
+html[data-bank='nrb'] select {
+  accent-color: #e31937;
+}
+html[data-bank='nrb'] .bank-toggle {
+  border-color: #e2e8f0;
+  background: transparent;
+}
+html[data-bank='nrb'] .bank-toggle button {
+  color: #94a3b8;
+}
+html[data-bank='nrb'] .bank-toggle button[aria-pressed='true'] {
+  background: #f1f5f9;
+  color: #334155;
+}
+@supports (appearance: base-select) {
+  html[data-bank='nrb'] select:not([multiple]):not([size])::picker(select) {
+    border: 1px solid rgba(0, 0, 0, 0.15);
+    border-radius: 0 0 4px 4px;
+    background: #012e58;
+    box-shadow: 0 6px 12px rgba(0, 0, 0, 0.175);
+    padding: 5px 0;
+  }
+  html[data-bank='nrb'] select:not([multiple]):not([size]) option {
+    font-weight: 700;
+    font-size: 13.333px;
+    padding: 7px 20px;
+    border-bottom: 0;
+  }
+  html[data-bank='nrb'] select:not([multiple]):not([size]) option:hover,
+  html[data-bank='nrb'] select:not([multiple]):not([size]) option:focus-visible {
+    background: #0b4d80;
+    color: #fff;
+  }
+  html[data-bank='nrb'] select:not([multiple]):not([size]) option:checked {
+    background: #e31937;
+    color: #fff;
+  }
+}
+
+/*
+ * NRB format, second pass – palette, radius and shadow tokens plus the shared
+ * surfaces (tabs, tables, dialogs, badges) follow nrbbankbd.com throughout.
+ * Grey is their #515151 nav text and #D9DBE8 utility band; red is #E31937.
+ */
+html[data-bank='nrb'] {
+  --color-slate-50: #f7f8fa;
+  --color-slate-100: #eef0f4;
+  --color-slate-200: #d9dbe8;
+  --color-slate-300: #c3c9d6;
+  --color-slate-400: #8a94a6;
+  --color-slate-500: #515151;
+  --color-slate-600: #3d4452;
+  --color-slate-700: #262b36;
+  --color-slate-800: #161b26;
+  --color-slate-900: #0b0f18;
+  --color-slate-950: #05070c;
+  --color-red-50: #fdecef;
+  --color-red-100: #fad9de;
+  --color-red-500: #e31937;
+  --color-red-600: #e31937;
+  --color-red-700: #c11130;
+  --color-red-800: #901d2e;
+  --color-red-900: #6e1424;
+  --color-sky-50: #eef5fb;
+  --color-sky-100: #dcebf7;
+  --color-sky-500: #0b4d80;
+  --color-sky-600: #095095;
+  --color-sky-700: #004a90;
+  --color-violet-50: #eef2f8;
+  --color-violet-100: #dce6f2;
+  --color-violet-500: #4d74a8;
+  --color-violet-600: #345f96;
+  --color-violet-700: #274f80;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 24px;
+  --shadow-sm: 0 1px 3px rgba(1, 46, 88, 0.08);
+  --shadow-md: 0 4px 14px rgba(1, 46, 88, 0.12);
+  --shadow-lg: 0 8px 22px rgba(1, 46, 88, 0.14);
+  --shadow-xl: 0 12px 28px rgba(1, 46, 88, 0.18);
+  --shadow-2xl: 0 20px 46px rgba(1, 36, 63, 0.26);
+}
+html[data-bank='nrb'] [class*='rounded-[5px]'] {
+  border-radius: 10px;
+}
+html[data-bank='nrb'] h1,
+html[data-bank='nrb'] h2,
+html[data-bank='nrb'] h3,
+html[data-bank='nrb'] h4 {
+  letter-spacing: 0.01em;
+}
+html[data-bank='nrb'] .ncc-heading {
+  font-size: 24px;
+}
+html[data-bank='nrb'] .section-title {
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+html[data-bank='nrb'] .card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 1px 2px rgba(1, 46, 88, 0.05),
+    0 8px 24px -14px rgba(1, 46, 88, 0.20);
+}
+html[data-bank='nrb'] .btn-secondary {
+  border-color: #004a90;
+  color: #004a90;
+}
+html[data-bank='nrb'] .btn-secondary:hover {
+  background: #eef4fa;
+}
+html[data-bank='nrb'] .btn-danger {
+  background: #901d2e;
+}
+html[data-bank='nrb'] .btn-danger:hover {
+  background: #6e1424;
+}
+html[data-bank='nrb'] .btn-ghost {
+  color: #004a90;
+}
+html[data-bank='nrb'] .h-9 {
+  height: 2.5rem;
+}
+/* pill sub-tabs: grey uppercase labels, active is a solid NRB-red pill with white text */
+html[data-bank='nrb'] .ncc-subtab {
+  text-transform: uppercase;
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: #515151;
+  padding: 7px 14px;
+  border-bottom: 0;
+}
+html[data-bank='nrb'] .ncc-subtab:hover {
+  color: #004a90;
+}
+html[data-bank='nrb'] .ncc-subtab[aria-selected='true'] {
+  background: #e31937;
+  color: #fff;
+  border-bottom: 0;
+  box-shadow: 0 2px 6px rgba(227, 25, 55, 0.35);
+}
+html[data-bank='nrb'] .ncc-subtab[aria-selected='true']:hover {
+  color: #fff;
+}
+html[data-bank='nrb'] .th {
+  font-size: 11.5px;
+}
+html[data-bank='nrb'] .td {
+  color: #383333;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 10px 12px;
+  border-bottom-color: #e6eaf0;
+}
+/* NRB data tables tint alternate rows with a faint brand red */
+html[data-bank='nrb'] tbody tr:nth-child(odd) td {
+  background: rgba(173, 10, 34, 0.04);
+}
+html[data-bank='nrb'] tbody tr:hover td {
+  background: #eef4fa;
+}
+/* dialogs and drawers carry the site's red heading bar */
+html[data-bank='nrb'] [role='dialog'] {
+  border-top: 4px solid #e31937;
+}
+html[data-bank='nrb'] [role='dialog'] h2 {
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+html[data-bank='nrb'] .ncc-dropdown-item.is-danger:hover:not(:disabled) {
+  background: #901d2e;
+  color: #fff;
+  box-shadow: inset 3px 0 0 #fff;
+}
+html[data-bank='nrb'] .ncc-side-list {
+  margin: 6px 8px 10px;
+}
+/* slimmer side-list padding so module names fit; full name still shows on hover via title */
+html[data-bank='nrb'] .ncc-side-list .ncc-dropdown-item {
+  padding-left: 12px;
+  padding-right: 10px;
+}
+/* footer text follows the site footer: white headings, 9.5pt white links, #004A90 bar */
+html[data-bank='nrb'] .ncc-footer a {
+  font-size: 12.667px;
+  line-height: 20px;
+  text-transform: none;
+  color: rgba(255, 255, 255, 0.92);
+}
+html[data-bank='nrb'] .ncc-copyright {
+  background: #004a90;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+/* readability: small muted / coloured labels keep a professional contrast floor */
+.text-slate-400 {
+  color: var(--color-slate-500);
+}
+.text-red-500 {
+  color: var(--color-red-600);
+}
+.text-emerald-500 {
+  color: var(--color-emerald-600);
+}
+.text-amber-500,
+.text-amber-400 {
+  color: var(--color-amber-600);
+}
+.text-orange-400 {
+  color: var(--color-orange-600);
+}
+.text-sky-500 {
+  color: var(--color-sky-600);
+}
+
+.print-only {
+  display: none;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  body {
+    background: white;
+  }
+  .app-shell,
+  .app-scroll {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+  .card {
+    box-shadow: none !important;
+    animation: none !important;
+  }
+  .ncc-container {
+    max-width: none !important;
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+}
