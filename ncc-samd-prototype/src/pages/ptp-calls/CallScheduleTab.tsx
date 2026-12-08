@@ -80,7 +80,7 @@ export function CallScheduleTab() {
         searchPlaceholder="Search account, borrower, RM…"
         searchText={(s) => `${refs.loanLabel(s.loanId)} ${refs.rmName(s.rmId)} ${s.purpose}`}
         defaultSort={{ key: 'when', dir: 'asc' }}
-        actionsWidth="5.5rem"
+        actionsWidth="5.75rem"
         toolbar={<button className="btn btn-primary btn-sm" onClick={() => setForm(true)}><Plus size={14} /> Schedule call</button>}
         actions={(s) => (
           <>

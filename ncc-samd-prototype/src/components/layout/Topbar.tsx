@@ -189,7 +189,7 @@ export function Topbar({ onOpenNotifications, onOpenMobileNav, wideLayout, onTog
 
   return (
     <header className="no-print border-b-2 border-[#eeeeee] bg-white lg:flex lg:h-[72px] lg:items-center">
-      <div className="ncc-container mx-auto flex w-full flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 lg:h-full lg:flex-nowrap lg:py-0">
+      <div className="ncc-container mx-auto flex w-full min-w-0 flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 lg:h-full lg:flex-nowrap lg:overflow-hidden lg:py-0">
         <button
           type="button"
           onClick={onOpenMobileNav}
@@ -198,20 +198,20 @@ export function Topbar({ onOpenNotifications, onOpenMobileNav, wideLayout, onTog
         >
           <Menu size={19} />
         </button>
-        <div className="lg:hidden">
+        <div className="min-w-0 shrink lg:hidden">
           <BrandLogo className="h-10" />
         </div>
-        <div className="ncc-brand-short shrink-0 leading-none">
-          <div className="text-[13px] font-bold uppercase text-navy-700">Recovery</div>
-          <div className="mt-0.5 text-[11px] text-slate-500">Loan Recovery</div>
+        <div className="ncc-brand-short min-w-0 shrink leading-none">
+          <div className="truncate text-[13px] font-bold uppercase text-navy-700">Recovery</div>
+          <div className="mt-0.5 truncate text-[11px] text-slate-500">Loan Recovery</div>
         </div>
-        <div className="ncc-brand-full shrink-0 leading-tight">
-          <div className="whitespace-nowrap text-[12px] font-bold uppercase text-navy-700">{bank.division}</div>
-          <div className="whitespace-nowrap text-[11px] text-slate-500">{bank.system}</div>
+        <div className="ncc-brand-full min-w-0 max-w-[22rem] shrink leading-tight">
+          <div className="truncate text-[12px] font-bold uppercase text-navy-700" title={bank.division}>{bank.division}</div>
+          <div className="truncate text-[11px] text-slate-500" title={bank.system}>{bank.system}</div>
         </div>
 
         <div className="ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 md:flex-nowrap">
-          <div className="hidden min-w-[9.5rem] flex-1 md:flex">
+          <div className="hidden min-w-0 max-w-md flex-1 md:flex">
             <GlobalSearch />
           </div>
 

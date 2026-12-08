@@ -175,7 +175,7 @@ function SidebarFrame({ onClose, showLogo, children }: { onClose?: () => void; s
           )}
         </div>
       ) : (
-        <div className="shrink-0 whitespace-nowrap px-3 pb-0.5 pt-3">
+        <div className="shrink-0 whitespace-nowrap px-3 pb-0.5 pt-3 pr-10">
           <p className="ncc-side-kicker ncc-side-label text-[9px] font-bold uppercase tracking-[0.14em]">Modules</p>
           <span className="ncc-accent-bar ncc-side-label mt-1.5 block h-0.5 w-6" />
         </div>
@@ -198,7 +198,7 @@ export function MainNav({ collapsed = false, onToggleCollapsed, mobileOpen, onMo
 
   return (
     <>
-      <div className={cn('ncc-side-col no-print relative hidden h-full min-h-0 lg:block', collapsed && 'is-collapsed')}>
+      <div className={cn('ncc-side-col no-print relative z-20 hidden h-full min-h-0 lg:block', collapsed && 'is-collapsed')}>
         <aside className="ncc-sidebar h-full min-h-0 w-full overflow-hidden" aria-label="Module sidebar">
           {/* fixed-width inner panel: collapsing only clips it, so icons never move or re-wrap */}
           <div className="ncc-side-inner h-full min-h-0">
@@ -210,7 +210,7 @@ export function MainNav({ collapsed = false, onToggleCollapsed, mobileOpen, onMo
         {onToggleCollapsed && (
           <button
             type="button"
-            className="ncc-side-toggle absolute -right-[13px] top-5 z-30"
+            className={cn('ncc-side-toggle absolute top-3 z-30', collapsed ? 'right-1.5' : 'right-2')}
             onClick={onToggleCollapsed}
             aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
             aria-expanded={!collapsed}

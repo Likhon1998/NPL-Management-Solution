@@ -68,13 +68,13 @@ export function VisitsTab() {
 
   const rows = view === 'schedule' ? planned : visits.filter((v) => v.status !== 'Planned');
   const columns: Column<Visit>[] = [
-    { key: 'when', header: 'Visit date & time', accessor: (v) => `${v.visitDate} ${v.visitTime ?? ''}`, render: (v) => <div><div className={cn('font-medium', v.status === 'Planned' && v.visitDate < today ? 'text-red-600' : 'text-slate-800')}>{formatDate(v.visitDate)} {v.visitTime}</div>{v.status === 'Planned' && v.visitDate < today && <div className="text-[10px] font-semibold uppercase text-red-600">Overdue – record outcome</div>}</div> },
-    { key: 'loan', header: 'Loan / borrower', accessor: (v) => refs.loanLabel(v.loanId), render: (v) => <LoanCell loanId={v.loanId} /> },
-    { key: 'rm', header: 'Recovery Manager', accessor: (v) => refs.rmName(v.rmId) },
-    { key: 'purpose', header: 'Purpose' },
-    { key: 'outcome', header: 'Outcome', render: (v) => (v.status === 'Planned' ? <span className="text-slate-400">—</span> : <span className="line-clamp-1 max-w-[200px]" title={v.outcome}>{v.outcome}</span>) },
-    { key: 'geofence', header: 'Geofence', accessor: (v) => v.geofence ?? '', render: (v) => (v.status === 'Completed' ? <div><StatusBadge status={v.geofence ?? 'Not captured'} />{v.distanceM !== undefined && <div className="text-[10px] text-slate-500">{v.distanceM} m / {v.radiusM} m</div>}</div> : <span className="text-slate-400">—</span>) },
-    { key: 'status', header: 'Status', render: (v) => <div className="flex items-center gap-1.5"><StatusBadge status={v.status} />{v.flagged && <ShieldAlert size={14} className="text-red-600" aria-label="Flagged" />}</div> },
+    { key: 'when', header: 'Visit date & time', width: '14%', accessor: (v) => `${v.visitDate} ${v.visitTime ?? ''}`, render: (v) => <div><div className={cn('text-[11px] font-medium', v.status === 'Planned' && v.visitDate < today ? 'text-red-600' : 'text-slate-800')}>{formatDate(v.visitDate)} {v.visitTime}</div>{v.status === 'Planned' && v.visitDate < today && <div className="text-[10px] font-semibold uppercase text-red-600">Overdue – record outcome</div>}</div> },
+    { key: 'loan', header: 'Loan / borrower', width: '16%', accessor: (v) => refs.loanLabel(v.loanId), render: (v) => <LoanCell loanId={v.loanId} /> },
+    { key: 'rm', header: 'RM', width: '12%', accessor: (v) => refs.rmName(v.rmId), render: (v) => <span className="line-clamp-2 text-[11px]">{refs.rmName(v.rmId)}</span> },
+    { key: 'purpose', header: 'Purpose', width: '14%', render: (v) => <span className="line-clamp-2 text-[11px]">{v.purpose}</span> },
+    { key: 'outcome', header: 'Outcome', width: '14%', render: (v) => (v.status === 'Planned' ? <span className="text-slate-400">—</span> : <span className="line-clamp-2 text-[11px]" title={v.outcome}>{v.outcome}</span>) },
+    { key: 'geofence', header: 'Geofence', width: '12%', accessor: (v) => v.geofence ?? '', render: (v) => (v.status === 'Completed' ? <div className="min-w-0"><StatusBadge status={v.geofence ?? 'Not captured'} />{v.distanceM !== undefined && <div className="text-[10px] text-slate-500">{v.distanceM} m / {v.radiusM} m</div>}</div> : <span className="text-slate-400">—</span>) },
+    { key: 'status', header: 'Status', width: '12%', render: (v) => <div className="flex min-w-0 items-center gap-1"><StatusBadge status={v.status} />{v.flagged && <ShieldAlert size={14} className="shrink-0 text-red-600" aria-label="Flagged" />}</div> },
   ];
   const filters: FilterDef<Visit>[] = [
     { key: 'rm', label: 'Recovery Manager', options: data.rms.map((r) => ({ value: r.id, label: r.name })), accessor: (v) => v.rmId },
@@ -129,15 +129,27 @@ export function VisitsTab() {
           searchText={(v) => `${refs.loanLabel(v.loanId)} ${refs.rmName(v.rmId)} ${v.outcome}`}
           defaultSort={{ key: 'when', dir: view === 'schedule' ? 'asc' : 'desc' }}
           onRowClick={setDetail}
+          actionsWidth="5.75rem"
           toolbar={<button className="btn btn-primary btn-sm" onClick={() => setForm(true)}><Plus size={14} /> Schedule visit</button>}
           emptyMessage={view === 'schedule' ? 'No visit is planned. Use “Schedule visit” to plan one.' : 'No visit history yet.'}
           actions={(v) => (
-            <div className="flex items-center justify-end gap-1">
-              {(v.status === 'Planned' || v.status === 'Missed') && <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setOutcome(v); }}><Crosshair size={14} /> Record outcome</button>}
+            <div className="flex items-center justify-end gap-0.5">
+              {(v.status === 'Planned' || v.status === 'Missed') && (
+                <button
+                  type="button"
+                  className="btn-icon text-navy-800 hover:bg-navy-100"
+                  title="Record outcome"
+                  aria-label="Record outcome"
+                  onClick={(e) => { e.stopPropagation(); setOutcome(v); }}
+                >
+                  <Crosshair size={15} />
+                </button>
+              )}
               <PopoverMenu
-                trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label="Visit actions" onClick={(e) => { e.stopPropagation(); toggle(); }}><MoreVertical size={16} /></button>}
+                trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label="Visit actions" title="More actions" onClick={(e) => { e.stopPropagation(); toggle(); }}><MoreVertical size={16} /></button>}
                 items={[
                   { label: 'View details', onClick: () => setDetail(v) },
+                  { label: 'Record outcome', onClick: () => setOutcome(v), hidden: v.status !== 'Planned' && v.status !== 'Missed' },
                   { label: 'Reschedule', onClick: () => setResched(v), hidden: v.status !== 'Planned' && v.status !== 'Missed' },
                   { label: 'Mark as missed', hidden: v.status !== 'Planned' || v.visitDate > today, onClick: async () => { const r = await confirm({ title: 'Mark visit as missed', message: `${refs.loanAccount(v.loanId)} · ${formatDate(v.visitDate)}`, confirmLabel: 'Mark missed', remarks: { label: 'Why did the visit not happen?', required: true } }); if (r !== null) act(() => markVisitMissed(v.id, r), 'Visit marked missed'); } },
                   { label: 'Cancel visit', danger: true, divider: true, hidden: v.status !== 'Planned', onClick: async () => { const r = await confirm({ title: 'Cancel visit', message: `${refs.loanAccount(v.loanId)} · ${formatDate(v.visitDate)}`, danger: true, confirmLabel: 'Cancel visit', remarks: { label: 'Reason', required: true } }); if (r !== null) act(() => cancelVisit(v.id, r), 'Visit cancelled'); } },

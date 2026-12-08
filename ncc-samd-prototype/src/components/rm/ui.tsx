@@ -377,10 +377,10 @@ export function MiniTable<T extends object>({
 }) {
   if (!rows.length) return <p className="rounded-lg border border-dashed border-slate-200 py-5 text-center text-xs text-slate-400">{empty}</p>;
   return (
-    <div className="overflow-x-hidden rounded-lg border border-slate-200">
-      <table className="w-full table-fixed text-xs">
+    <div className="overflow-x-auto rounded-lg border border-slate-200">
+      <table className="w-full min-w-[28rem] table-fixed text-xs">
         <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500">
-          <tr>{cols.map((c) => <th key={c.header} className={cn('px-2 py-1.5 font-semibold', c.right && 'text-right')}>{c.header}</th>)}</tr>
+          <tr>{cols.map((c) => <th key={c.header} className={cn('truncate px-2 py-1.5 font-semibold', c.right && 'text-right')} title={c.header}>{c.header}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r, i) => (

@@ -34,15 +34,15 @@ export function CallHistoryTab() {
   const avg = (() => { const talk = last30.filter((c) => c.durationSec > 0); return talk.length ? Math.round(talk.reduce((s, c) => s + c.durationSec, 0) / talk.length) : 0; })();
 
   const columns: Column<CallLog>[] = [
-    { key: 'date', header: 'Date & time', accessor: (c) => c.callDate, render: (c) => formatDateTime(c.callDate) },
-    { key: 'loan', header: 'Loan / borrower', accessor: (c) => refs.loanLabel(c.loanId), render: (c) => <LoanCell loanId={c.loanId} /> },
-    { key: 'rm', header: 'Recovery Manager', accessor: (c) => refs.rmName(c.rmId) },
-    { key: 'dir', header: 'Direction', accessor: (c) => c.direction, render: (c) => <span className="inline-flex items-center gap-1 text-xs text-slate-600">{c.direction === 'Inbound' ? <PhoneIncoming size={13} /> : <PhoneOutgoing size={13} />}{c.direction}</span> },
-    { key: 'outcome', header: 'Outcome', render: (c) => <StatusBadge status={c.outcome} /> },
-    { key: 'duration', header: 'Duration', align: 'right', accessor: (c) => c.durationSec, render: (c) => (c.durationSec ? formatDuration(c.durationSec) : '—') },
-    { key: 'sentiment', header: 'Sentiment', accessor: (c) => c.sentiment ?? '', render: (c) => (c.sentiment ? <StatusBadge status={c.sentiment} /> : <span className="text-slate-400">—</span>) },
-    { key: 'notes', header: 'Notes', render: (c) => <span className="line-clamp-1 max-w-[220px] text-slate-600" title={c.notes}>{c.notes}</span> },
-    { key: 'links', header: 'Linked', accessor: (c) => `${c.ptpId ?? ''}${c.attachmentId ?? ''}`, render: (c) => <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">{c.ptpId && <span className="rounded bg-violet-50 px-1.5 py-0.5 font-semibold text-violet-700">PTP</span>}{c.attachmentId && <Mic size={13} className="text-navy-600" aria-label="Recording attached" />}{!c.ptpId && !c.attachmentId && '—'}</span> },
+    { key: 'date', header: 'Date & time', width: '12%', accessor: (c) => c.callDate, render: (c) => <span className="text-[11px]">{formatDateTime(c.callDate)}</span> },
+    { key: 'loan', header: 'Loan / borrower', width: '16%', accessor: (c) => refs.loanLabel(c.loanId), render: (c) => <LoanCell loanId={c.loanId} /> },
+    { key: 'rm', header: 'RM', width: '12%', accessor: (c) => refs.rmName(c.rmId), render: (c) => <span className="line-clamp-2 text-[11px]">{refs.rmName(c.rmId)}</span> },
+    { key: 'dir', header: 'Dir.', width: '9%', accessor: (c) => c.direction, render: (c) => <span className="inline-flex items-center gap-1 text-[11px] text-slate-600">{c.direction === 'Inbound' ? <PhoneIncoming size={13} className="shrink-0" /> : <PhoneOutgoing size={13} className="shrink-0" />}<span className="truncate">{c.direction}</span></span> },
+    { key: 'outcome', header: 'Outcome', width: '11%', render: (c) => <StatusBadge status={c.outcome} /> },
+    { key: 'duration', header: 'Dur.', width: '7%', align: 'right', accessor: (c) => c.durationSec, render: (c) => (c.durationSec ? formatDuration(c.durationSec) : '—') },
+    { key: 'sentiment', header: 'Sent.', width: '9%', accessor: (c) => c.sentiment ?? '', render: (c) => (c.sentiment ? <StatusBadge status={c.sentiment} /> : <span className="text-slate-400">—</span>) },
+    { key: 'notes', header: 'Notes', width: '16%', render: (c) => <span className="line-clamp-2 text-[11px] text-slate-600" title={c.notes}>{c.notes}</span> },
+    { key: 'links', header: 'Linked', width: '8%', accessor: (c) => `${c.ptpId ?? ''}${c.attachmentId ?? ''}`, render: (c) => <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500">{c.ptpId && <span className="rounded bg-violet-50 px-1.5 py-0.5 font-semibold text-violet-700">PTP</span>}{c.attachmentId && <Mic size={13} className="text-navy-600" aria-label="Recording attached" />}{!c.ptpId && !c.attachmentId && '—'}</span> },
   ];
   const filters: FilterDef<CallLog>[] = [
     { key: 'outcome', label: 'Outcome', options: toOptions(CALL_OUTCOMES), accessor: (c) => c.outcome },

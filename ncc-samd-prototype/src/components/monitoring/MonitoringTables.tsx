@@ -18,7 +18,7 @@ export function TableCard({ title, subtitle, to, linkLabel = 'View all', empty, 
         </div>
         {to && <Link to={to} className="shrink-0 rounded-full border border-navy-200 bg-white px-2.5 py-1 text-[11px] font-bold text-navy-700 shadow-sm transition hover:border-navy-400 hover:bg-navy-50">{linkLabel} →</Link>}
       </div>
-      {isEmpty ? <p className="py-8 text-center text-xs text-slate-400">{empty}</p> : <div className="overflow-x-hidden px-2 py-2">{children}</div>}
+      {isEmpty ? <p className="py-8 text-center text-xs text-slate-400">{empty}</p> : <div className="overflow-x-auto px-2 py-2">{children}</div>}
     </div>
   );
 }
@@ -30,16 +30,23 @@ export function TopOverdueTable({ rows, to }: { rows: LoanRow[]; to: string }) {
   const refs = useRefs();
   return (
     <TableCard title="Top overdue accounts" subtitle="Largest overdue amounts in the selected scope" to={to} empty="No overdue accounts for the selected filters." isEmpty={!rows.length}>
-      <table className="w-full table-fixed">
+      <table className="w-full min-w-[36rem] table-fixed">
+        <colgroup>
+          <col style={{ width: '34%' }} />
+          <col style={{ width: '22%' }} />
+          <col style={{ width: '18%' }} />
+          <col style={{ width: '10%' }} />
+          <col style={{ width: '16%' }} />
+        </colgroup>
         <thead><tr><th className={th}>Account / borrower</th><th className={th}>Branch</th><th className={`${th} text-right`}>Overdue</th><th className={`${th} text-right`}>DPD</th><th className={th}>Class</th></tr></thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r) => (
             <tr key={r.loan.id} className="hover:bg-slate-50">
-              <td className={td}><Link to={loanDetailsPath(r.loan.id)} className="font-semibold text-navy-700 hover:underline">{r.loan.accountNo}</Link><div className="max-w-[200px] truncate text-[11px] text-slate-500">{r.customerName}</div></td>
-              <td className={td}>{refs.branchName(r.loan.branchId)}</td>
+              <td className={`${td} overflow-hidden`}><Link to={loanDetailsPath(r.loan.id)} className="font-semibold text-navy-700 hover:underline">{r.loan.accountNo}</Link><div className="truncate text-[11px] text-slate-500">{r.customerName}</div></td>
+              <td className={`${td} truncate`}>{refs.branchName(r.loan.branchId)}</td>
               <td className={`${td} text-right font-semibold tabular-nums text-red-600`}>{formatBDT(r.overdue)}</td>
               <td className={`${td} text-right tabular-nums`}>{r.dpd}</td>
-              <td className={td}><StatusBadge status={r.classification} /></td>
+              <td className={`${td} overflow-hidden`}><StatusBadge status={r.classification} /></td>
             </tr>
           ))}
         </tbody>
@@ -51,19 +58,25 @@ export function TopOverdueTable({ rows, to }: { rows: LoanRow[]; to: string }) {
 export function PriorityTable({ rows }: { rows: { row: LoanRow; score: number; reasons: string[] }[] }) {
   return (
     <TableCard title="High priority recovery accounts" subtitle="Score = ageing + exposure + broken PTPs + contact gap + security shortfall" empty="No accounts at 30+ DPD for the selected filters." isEmpty={!rows.length}>
-      <table className="w-full table-fixed">
+      <table className="w-full min-w-[36rem] table-fixed">
+        <colgroup>
+          <col style={{ width: '28%' }} />
+          <col style={{ width: '16%' }} />
+          <col style={{ width: '38%' }} />
+          <col style={{ width: '18%' }} />
+        </colgroup>
         <thead><tr><th className={th}>Account / borrower</th><th className={th}>Score</th><th className={th}>Why</th><th className={`${th} text-right`}>Overdue</th></tr></thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map(({ row, score, reasons }) => (
             <tr key={row.loan.id} className="hover:bg-slate-50">
-              <td className={td}><Link to={loanDetailsPath(row.loan.id)} className="font-semibold text-navy-700 hover:underline">{row.loan.accountNo}</Link><div className="max-w-[180px] truncate text-[11px] text-slate-500">{row.customerName}</div></td>
-              <td className={td}>
-                <div className="flex items-center gap-2">
-                  <div className="h-1.5 w-14 overflow-hidden rounded-full bg-slate-100"><div className={`h-full ${score >= 70 ? 'bg-red-500' : score >= 50 ? 'bg-orange-500' : 'bg-amber-400'}`} style={{ width: `${score}%` }} /></div>
+              <td className={`${td} overflow-hidden`}><Link to={loanDetailsPath(row.loan.id)} className="font-semibold text-navy-700 hover:underline">{row.loan.accountNo}</Link><div className="truncate text-[11px] text-slate-500">{row.customerName}</div></td>
+              <td className={`${td} overflow-hidden`}>
+                <div className="flex min-w-0 items-center gap-2">
+                  <div className="h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-slate-100"><div className={`h-full ${score >= 70 ? 'bg-red-500' : score >= 50 ? 'bg-orange-500' : 'bg-amber-400'}`} style={{ width: `${score}%` }} /></div>
                   <span className="font-semibold tabular-nums">{score}</span>
                 </div>
               </td>
-              <td className={td}><div className="flex max-w-[210px] flex-wrap gap-1">{reasons.slice(0, 3).map((x) => <span key={x} className="rounded bg-slate-100 px-1.5 py-px text-[10px] text-slate-600">{x}</span>)}</div></td>
+              <td className={`${td} overflow-hidden`}><div className="flex flex-wrap gap-1">{reasons.slice(0, 3).map((x) => <span key={x} className="rounded bg-slate-100 px-1.5 py-px text-[10px] text-slate-600">{x}</span>)}</div></td>
               <td className={`${td} text-right tabular-nums`}>{formatBDTCompact(row.overdue)}</td>
             </tr>
           ))}

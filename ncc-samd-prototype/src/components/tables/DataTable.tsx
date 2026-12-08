@@ -63,6 +63,22 @@ function valueOf<T>(col: Column<T>, row: T): string | number | boolean | null | 
   return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean' ? v : v == null ? undefined : String(v);
 }
 
+/** Minimum pixel width so table-fixed columns never crush into each other. */
+function minWidthPx(width: string | undefined, fallback: number): number {
+  if (!width) return fallback;
+  const n = parseFloat(width);
+  if (!Number.isFinite(n) || n <= 0) return fallback;
+  if (width.endsWith('rem')) return Math.round(n * 16);
+  if (width.endsWith('px')) return Math.round(n);
+  if (width.endsWith('%')) return Math.max(56, Math.round((n / 100) * 1120));
+  return fallback;
+}
+
+function tableMinWidthPx<T>(columns: Column<T>[], hasActions: boolean, actionsWidth: string): number {
+  const cols = columns.reduce((sum, c) => sum + minWidthPx(c.width, 92), 0);
+  return cols + (hasActions ? minWidthPx(actionsWidth, 92) : 0);
+}
+
 export function DataTable<T extends { id: string }>({
   data,
   columns,
@@ -92,6 +108,7 @@ export function DataTable<T extends { id: string }>({
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(defaultSort ?? null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
+  const minTableWidth = tableMinWidthPx(columns, !!actions, actionsWidth);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -149,12 +166,12 @@ export function DataTable<T extends { id: string }>({
       {header}
       {!hideToolbar && (
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2.5">
-          <SearchInput value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder={searchPlaceholder} className="w-64 max-w-full" />
+          <SearchInput value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder={searchPlaceholder} className="w-full min-w-[12rem] max-w-xs sm:w-64" />
           {filters.map((f) => (
             <select
               key={f.key}
               aria-label={f.label}
-              className="input w-auto max-w-[190px] py-1.5 text-xs"
+              className="input w-auto max-w-[min(100%,190px)] shrink py-1.5 text-xs"
               value={filterValues[f.key] ?? ''}
               onChange={(e) => {
                 setFilterValues((p) => ({ ...p, [f.key]: e.target.value }));
@@ -182,8 +199,8 @@ export function DataTable<T extends { id: string }>({
         </div>
       )}
 
-      <div className="overflow-x-hidden">
-        <table className="w-full table-fixed border-collapse">
+      <div className="overflow-x-auto">
+        <table className="w-full table-fixed border-collapse" style={{ minWidth: Math.max(minTableWidth, 640) }}>
           <colgroup>
             {columns.map((c) => (
               <col key={c.key} style={c.width ? { width: c.width } : undefined} />
@@ -198,7 +215,7 @@ export function DataTable<T extends { id: string }>({
                 return (
                   <th key={c.key} title={c.header} className={cn('th', c.align === 'right' && 'text-right', c.align === 'center' && 'text-center', sortable && 'cursor-pointer select-none hover:text-navy-700', c.className)} onClick={sortable ? () => toggleSort(c.key) : undefined} aria-sort={active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
                     <span className={cn('inline-flex max-w-full items-start gap-0.5', c.align === 'right' && 'flex-row-reverse')}>
-                      <span className="min-w-0">{c.header}</span>
+                      <span className="min-w-0 truncate">{c.header}</span>
                       {sortable && (active ? sort?.dir === 'asc' ? <ArrowUp size={11} className="mt-0.5 shrink-0" /> : <ArrowDown size={11} className="mt-0.5 shrink-0" /> : <ArrowUpDown size={10} className="mt-0.5 shrink-0 opacity-30" />)}
                     </span>
                   </th>
@@ -216,8 +233,8 @@ export function DataTable<T extends { id: string }>({
                   </td>
                 ))}
                 {actions && (
-                  <td className="td overflow-visible whitespace-nowrap text-right align-middle" onClick={(e) => e.stopPropagation()}>
-                    <div className="inline-flex max-w-full items-center justify-end gap-0.5">{actions(row)}</div>
+                  <td className="td overflow-hidden whitespace-nowrap text-right align-middle" onClick={(e) => e.stopPropagation()}>
+                    <div className="inline-flex w-full items-center justify-end gap-0.5 overflow-hidden">{actions(row)}</div>
                   </td>
                 )}
               </tr>

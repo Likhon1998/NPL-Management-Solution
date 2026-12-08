@@ -273,6 +273,7 @@ export function CrudView<K extends CollectionName>(props: CrudViewProps<K>) {
         pageSize={pageSize}
         defaultSort={defaultSort}
         onRowClick={(r) => openDetail(r as T)}
+        actionsWidth="7.25rem"
         actions={(r) => actions(r as T)}
         exportName={exportName}
         exportModule={COLLECTION_META[collection].module}

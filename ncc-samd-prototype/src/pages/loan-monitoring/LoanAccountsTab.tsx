@@ -59,24 +59,24 @@ export function LoanAccountsTab() {
   const money = (get: (l: Loan) => number, danger = false): Pick<Column<Loan>, 'accessor' | 'render' | 'align'> => ({ align: 'right', accessor: get, render: (l) => <span className={danger && get(l) > 0 ? 'font-medium text-red-600' : ''}>{formatBDT(get(l))}</span> });
 
   const columns: Column<Loan>[] = [
-    { key: 'accountNo', header: 'Account number', render: (l) => <div><Link to={loanDetailsPath(l.id)} className="font-semibold text-navy-700 hover:underline" onClick={(e) => e.stopPropagation()}>{l.accountNo}</Link>{!isLiveLoan(l) && <div className="mt-0.5"><StatusBadge status={l.status} /></div>}</div> },
-    { key: 'cif', header: 'CIF', accessor: (l) => refs.customers.get(l.customerId)?.cif ?? '' },
-    { key: 'borrower', header: 'Borrower', accessor: (l) => refs.customerName(l.customerId), render: (l) => <span className="font-medium text-slate-800">{refs.customerName(l.customerId)}</span> },
-    { key: 'btype', header: 'Borrower type', accessor: (l) => `${btype(l)}${l.retailType ? ` · ${l.retailType}` : ''}` },
-    { key: 'product', header: 'Product' },
-    { key: 'branch', header: 'Branch', accessor: (l) => refs.branchName(l.branchId) },
-    { key: 'rm', header: 'RM', accessor: (l) => refs.rmName(l.rmId) },
-    { key: 'principal', header: 'Principal outstanding', ...money((l) => l.principalOutstanding) },
-    { key: 'interest', header: 'Interest', ...money((l) => l.interest) },
-    { key: 'penal', header: 'Penal interest', ...money((l) => l.penalInterest) },
-    { key: 'charges', header: 'Charges', ...money((l) => l.charges) },
-    { key: 'suspense', header: 'Suspense', ...money((l) => l.interestSuspense) },
-    { key: 'unapplied', header: 'Unapplied interest', ...money((l) => l.unappliedInterest) },
-    { key: 'outstanding', header: 'Total outstanding', ...money((l) => l.outstanding) },
-    { key: 'claim', header: 'Total claim', align: 'right', accessor: (l) => l.totalClaim, render: (l) => <span className="font-semibold text-navy-800">{formatBDT(l.totalClaim)}</span> },
-    { key: 'overdue', header: 'Overdue amount', ...money((l) => l.overdue, true) },
-    { key: 'dpd', header: 'DPD', align: 'right', accessor: (l) => l.dpd, render: (l) => <span className={cn('font-semibold tabular-nums', l.dpd >= 90 ? 'text-red-600' : l.dpd >= 30 ? 'text-amber-600' : 'text-slate-700')}>{l.dpd}</span> },
-    { key: 'classification', header: 'Classification', render: (l) => <StatusBadge status={l.classification} />, accessor: (l) => l.classification },
+    { key: 'accountNo', header: 'Account', width: '8.5rem', render: (l) => <div className="min-w-0"><Link to={loanDetailsPath(l.id)} className="block truncate font-semibold text-navy-700 hover:underline" onClick={(e) => e.stopPropagation()}>{l.accountNo}</Link>{!isLiveLoan(l) && <div className="mt-0.5"><StatusBadge status={l.status} /></div>}</div> },
+    { key: 'cif', header: 'CIF', width: '5.5rem', accessor: (l) => refs.customers.get(l.customerId)?.cif ?? '', render: (l) => <span className="truncate">{refs.customers.get(l.customerId)?.cif ?? '—'}</span> },
+    { key: 'borrower', header: 'Borrower', width: '9rem', accessor: (l) => refs.customerName(l.customerId), render: (l) => <span className="line-clamp-2 font-medium text-slate-800">{refs.customerName(l.customerId)}</span> },
+    { key: 'btype', header: 'Type', width: '6.5rem', accessor: (l) => `${btype(l)}${l.retailType ? ` · ${l.retailType}` : ''}`, render: (l) => <span className="line-clamp-2 text-[11px]">{`${btype(l)}${l.retailType ? ` · ${l.retailType}` : ''}`}</span> },
+    { key: 'product', header: 'Product', width: '7rem', render: (l) => <span className="line-clamp-2 text-[11px]">{l.product}</span> },
+    { key: 'branch', header: 'Branch', width: '7rem', accessor: (l) => refs.branchName(l.branchId), render: (l) => <span className="line-clamp-2 text-[11px]">{refs.branchName(l.branchId)}</span> },
+    { key: 'rm', header: 'RM', width: '7rem', accessor: (l) => refs.rmName(l.rmId), render: (l) => <span className="line-clamp-2 text-[11px]">{refs.rmName(l.rmId) || 'Unassigned'}</span> },
+    { key: 'principal', header: 'Principal', width: '6.5rem', ...money((l) => l.principalOutstanding) },
+    { key: 'interest', header: 'Interest', width: '5.75rem', ...money((l) => l.interest) },
+    { key: 'penal', header: 'Penal', width: '5.5rem', ...money((l) => l.penalInterest) },
+    { key: 'charges', header: 'Charges', width: '5.5rem', ...money((l) => l.charges) },
+    { key: 'suspense', header: 'Suspense', width: '5.75rem', ...money((l) => l.interestSuspense) },
+    { key: 'unapplied', header: 'Unapplied', width: '5.75rem', ...money((l) => l.unappliedInterest) },
+    { key: 'outstanding', header: 'Outstanding', width: '6.75rem', ...money((l) => l.outstanding) },
+    { key: 'claim', header: 'Claim', width: '6.5rem', align: 'right', accessor: (l) => l.totalClaim, render: (l) => <span className="font-semibold text-navy-800">{formatBDT(l.totalClaim)}</span> },
+    { key: 'overdue', header: 'Overdue', width: '6.5rem', ...money((l) => l.overdue, true) },
+    { key: 'dpd', header: 'DPD', width: '3.5rem', align: 'right', accessor: (l) => l.dpd, render: (l) => <span className={cn('font-semibold tabular-nums', l.dpd >= 90 ? 'text-red-600' : l.dpd >= 30 ? 'text-amber-600' : 'text-slate-700')}>{l.dpd}</span> },
+    { key: 'classification', header: 'Class', width: '6.5rem', render: (l) => <StatusBadge status={l.classification} />, accessor: (l) => l.classification },
   ];
 
   const filters: FilterDef<Loan>[] = [
@@ -112,6 +112,7 @@ export function LoanAccountsTab() {
         defaultSort={{ key: 'dpd', dir: 'desc' }}
         pageSize={25}
         emptyTitle="No loan accounts"
+        actionsWidth="7.25rem"
         toolbar={<button className="btn btn-primary btn-sm" onClick={() => setFormTarget('new')}><Plus size={14} /> New loan account</button>}
         actions={(l) => (
           <div className="flex items-center justify-end gap-0.5">

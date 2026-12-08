@@ -26,13 +26,13 @@ const fields: FieldDef[] = [
 export function CommLogTab() {
   const refs = useRefs();
   const columns: Column<CommLog>[] = [
-    { key: 'date', header: 'Date & time', accessor: (c) => c.date, render: (c) => formatDateTime(c.date) },
-    { key: 'loan', header: 'Loan / borrower', accessor: (c) => refs.loanLabel(c.loanId), render: (c) => <div><div className="font-medium text-navy-800">{refs.loanAccount(c.loanId)}</div><div className="text-[11px] text-slate-500">{refs.customerName(c.customerId)}</div></div> },
-    { key: 'channel', header: 'Channel' },
-    { key: 'direction', header: 'Direction', render: (c) => <StatusBadge status={c.direction} /> },
-    { key: 'subject', header: 'Subject', render: (c) => <span className="line-clamp-1 max-w-xs text-slate-700">{c.subject}</span> },
-    { key: 'rm', header: 'RM', accessor: (c) => refs.rmName(c.rmId) },
-    { key: 'followUpDate', header: 'Follow-up', accessor: (c) => c.followUpDate ?? '', render: (c) => (c.followUpDate ? formatDate(c.followUpDate) : '—') },
+    { key: 'date', header: 'Date & time', width: '14%', accessor: (c) => c.date, render: (c) => <span className="text-[11px]">{formatDateTime(c.date)}</span> },
+    { key: 'loan', header: 'Loan / borrower', width: '18%', accessor: (c) => refs.loanLabel(c.loanId), render: (c) => <div className="min-w-0"><div className="truncate font-medium text-navy-800">{refs.loanAccount(c.loanId)}</div><div className="truncate text-[11px] text-slate-500">{refs.customerName(c.customerId)}</div></div> },
+    { key: 'channel', header: 'Channel', width: '10%', render: (c) => <span className="truncate">{c.channel}</span> },
+    { key: 'direction', header: 'Direction', width: '10%', render: (c) => <StatusBadge status={c.direction} /> },
+    { key: 'subject', header: 'Subject', width: '22%', render: (c) => <span className="line-clamp-2 text-slate-700" title={c.subject}>{c.subject}</span> },
+    { key: 'rm', header: 'RM', width: '14%', accessor: (c) => refs.rmName(c.rmId), render: (c) => <span className="line-clamp-2 text-[11px]">{refs.rmName(c.rmId)}</span> },
+    { key: 'followUpDate', header: 'Follow-up', width: '12%', accessor: (c) => c.followUpDate ?? '', render: (c) => (c.followUpDate ? formatDate(c.followUpDate) : '—') },
   ];
   const filters: FilterDef<CommLog>[] = [
     { key: 'channel', label: 'Channel', options: toOptions(CHANNELS), accessor: (c) => c.channel },

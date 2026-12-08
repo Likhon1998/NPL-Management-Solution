@@ -63,15 +63,15 @@ function AssignedView() {
   const initialRm = params.get('rm') ?? '';
 
   const columns: Column<Loan>[] = [
-    { key: 'loan', header: 'Loan / borrower', accessor: (l) => refs.loanLabel(l.id), render: (l) => <LoanCell loanId={l.id} /> },
-    { key: 'product', header: 'Product' },
-    { key: 'type', header: 'Type', accessor: (l) => refs.customers.get(l.customerId)?.borrowerType },
-    { key: 'branch', header: 'Branch', accessor: (l) => refs.branchName(l.branchId) },
-    { key: 'dpd', header: 'DPD', align: 'right', accessor: (l) => l.dpd },
-    { key: 'class', header: 'Class', accessor: (l) => l.classification, render: (l) => <StatusBadge status={l.classification} /> },
-    { key: 'overdue', header: 'Overdue', align: 'right', accessor: (l) => l.overdue, render: (l) => formatBDT(l.overdue) },
-    { key: 'rm', header: 'Assigned RM', accessor: (l) => refs.rmName(l.rmId), render: (l) => { const rm = refs.rms.get(l.rmId); return <span className={rm?.status !== 'Active' ? 'text-red-600' : ''}>{refs.rmName(l.rmId)}{rm?.status !== 'Active' && ' (inactive)'}</span>; } },
-    { key: 'last', header: 'Last allocation', accessor: (l) => lastAlloc.get(l.id)?.createdAt ?? '', render: (l) => (lastAlloc.get(l.id) ? <span className="text-[11px] text-slate-500">{formatDateTime(lastAlloc.get(l.id)!.createdAt)}</span> : <span className="text-slate-400">—</span>) },
+    { key: 'loan', header: 'Loan / borrower', width: '16%', accessor: (l) => refs.loanLabel(l.id), render: (l) => <LoanCell loanId={l.id} /> },
+    { key: 'product', header: 'Product', width: '11%', render: (l) => <span className="line-clamp-2 text-[11px]">{l.product}</span> },
+    { key: 'type', header: 'Type', width: '8%', accessor: (l) => refs.customers.get(l.customerId)?.borrowerType },
+    { key: 'branch', header: 'Branch', width: '11%', accessor: (l) => refs.branchName(l.branchId), render: (l) => <span className="line-clamp-2 text-[11px]">{refs.branchName(l.branchId)}</span> },
+    { key: 'dpd', header: 'DPD', width: '6%', align: 'right', accessor: (l) => l.dpd },
+    { key: 'class', header: 'Class', width: '10%', accessor: (l) => l.classification, render: (l) => <StatusBadge status={l.classification} /> },
+    { key: 'overdue', header: 'Overdue', width: '11%', align: 'right', accessor: (l) => l.overdue, render: (l) => formatBDT(l.overdue) },
+    { key: 'rm', header: 'Assigned RM', width: '14%', accessor: (l) => refs.rmName(l.rmId), render: (l) => { const rm = refs.rms.get(l.rmId); return <span className={cn('line-clamp-2 text-[11px]', rm?.status !== 'Active' && 'text-red-600')}>{refs.rmName(l.rmId) || 'Unassigned'}{rm && rm.status !== 'Active' && ' (inactive)'}</span>; } },
+    { key: 'last', header: 'Last allocation', width: '13%', accessor: (l) => lastAlloc.get(l.id)?.createdAt ?? '', render: (l) => (lastAlloc.get(l.id) ? <span className="text-[11px] text-slate-500">{formatDateTime(lastAlloc.get(l.id)!.createdAt)}</span> : <span className="text-slate-400">—</span>) },
   ];
   const filters: FilterDef<Loan>[] = [
     { key: 'rm', label: 'Recovery Manager', options: data.rms.map((r) => ({ value: r.id, label: r.name })), accessor: (l) => l.rmId },
@@ -97,8 +97,19 @@ function AssignedView() {
         searchText={(l) => `${refs.loanLabel(l.id)} ${refs.rmName(l.rmId)}`}
         defaultSort={{ key: 'dpd', dir: 'desc' }}
         onRowClick={(l) => setTarget(l)}
+        actionsWidth="3.5rem"
         toolbar={<button className="btn btn-secondary btn-sm" onClick={() => setBulk(true)}><Users size={14} /> Bulk allocation</button>}
-        actions={(l) => <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setTarget(l); }}><UserCog size={14} /> Allocate</button>}
+        actions={(l) => (
+          <button
+            type="button"
+            className="btn-icon text-navy-800 hover:bg-navy-100"
+            title="Allocate / reassign"
+            aria-label={`Allocate ${l.accountNo}`}
+            onClick={(e) => { e.stopPropagation(); setTarget(l); }}
+          >
+            <UserCog size={15} />
+          </button>
+        )}
       />
       <FormModal
         open={!!target}
@@ -303,11 +314,18 @@ function BulkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                 : `No live accounts for this RM${bucket ? ` in the ${bucket} DPD bucket` : ''}.`}
             </p>
           ) : (
-            <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200">
-              <table className="w-full table-fixed text-xs">
+            <div className="max-h-64 overflow-auto rounded-lg border border-slate-200">
+              <table className="w-full min-w-[32rem] table-fixed text-xs">
+                <colgroup>
+                  <col style={{ width: '2.5rem' }} />
+                  <col />
+                  <col style={{ width: '18%' }} />
+                  <col style={{ width: '12%' }} />
+                  <col style={{ width: '14%' }} />
+                </colgroup>
                 <thead className="sticky top-0 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500">
                   <tr>
-                    <th className="w-10 px-2 py-1.5">
+                    <th className="px-2 py-1.5">
                       <input
                         type="checkbox"
                         className="h-3.5 w-3.5 rounded border-slate-300"
@@ -319,10 +337,10 @@ function BulkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                         aria-label="Select all accounts"
                       />
                     </th>
-                    <th className="px-2 py-1.5">Account / borrower</th>
-                    <th className="w-[18%] px-2 py-1.5 text-right">Outstanding</th>
-                    <th className="w-[12%] px-2 py-1.5 text-right">DPD</th>
-                    <th className="w-[14%] px-2 py-1.5">Class</th>
+                    <th className="truncate px-2 py-1.5">Account / borrower</th>
+                    <th className="px-2 py-1.5 text-right">Outstanding</th>
+                    <th className="px-2 py-1.5 text-right">DPD</th>
+                    <th className="truncate px-2 py-1.5">Class</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
@@ -339,12 +357,12 @@ function BulkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
                             aria-label={`Select ${l.accountNo}`}
                           />
                         </td>
-                        <td className="px-2 py-1.5">
+                        <td className="overflow-hidden px-2 py-1.5">
                           <LoanCell loanId={l.id} />
                         </td>
                         <td className="px-2 py-1.5 text-right tabular-nums font-medium text-slate-800">{formatBDT(l.outstanding)}</td>
                         <td className="px-2 py-1.5 text-right tabular-nums">{l.dpd}</td>
-                        <td className="px-2 py-1.5"><StatusBadge status={l.classification} /></td>
+                        <td className="overflow-hidden px-2 py-1.5"><StatusBadge status={l.classification} /></td>
                       </tr>
                     );
                   })}

@@ -37,8 +37,8 @@ function Breadcrumbs({ sectionSlotRef }: { sectionSlotRef: (el: HTMLDivElement |
   const { pathname } = useLocation();
   const mod = MODULES.find((m) => pathname === m.path || pathname.startsWith(`${m.path}/`));
   return (
-    <div className="no-print mb-3 flex items-center gap-2">
-      <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1.5 text-xs text-slate-500">
+    <div className="no-print mb-3 flex min-w-0 items-center gap-2 overflow-hidden">
+      <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs text-slate-500">
         <Link to="/" className="inline-flex shrink-0 items-center gap-1 text-navy-700 hover:underline">
           <Home size={13} /> Home
         </Link>
@@ -48,17 +48,17 @@ function Breadcrumbs({ sectionSlotRef }: { sectionSlotRef: (el: HTMLDivElement |
             <span className="truncate font-bold text-navy-700">{mod.shortTitle}</span>
           ) : (
             <>
-              <span className="truncate">{mod.group}</span>
-              <ChevronRight size={13} className="shrink-0 text-slate-300" />
+              <span className="hidden truncate sm:inline">{mod.group}</span>
+              <ChevronRight size={13} className="hidden shrink-0 text-slate-300 sm:inline" />
               <span className="truncate font-bold text-navy-700">{mod.shortTitle}</span>
             </>
           )
         ) : (
-          <span className="font-bold text-navy-700">Executive Dashboard</span>
+          <span className="truncate font-bold text-navy-700">Executive Dashboard</span>
         )}
       </nav>
       {/* Section dropdown lives in this same breadcrumb line, on the right */}
-      <div ref={sectionSlotRef} className="ml-auto flex shrink-0 items-center gap-2" />
+      <div ref={sectionSlotRef} className="ml-auto flex max-w-[55%] shrink-0 items-center justify-end gap-2 sm:max-w-none" />
     </div>
   );
 }
@@ -91,13 +91,13 @@ export function AppLayout() {
 
   return (
     <div className="app-shell flex h-screen flex-col overflow-hidden bg-white">
-      <div className="flex shrink-0 items-stretch">
+      <div className="relative z-30 flex shrink-0 items-stretch overflow-hidden">
         <div className={cn('ncc-side-col ncc-logo-cell no-print hidden h-[72px] items-center border-b-2 border-[#eeeeee] bg-white lg:flex', sideCollapsed && 'is-collapsed')}>
           <div className="ncc-logo-clip">
             <BrandLogo className="h-11 max-w-none" />
           </div>
         </div>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 overflow-hidden">
           <Topbar onOpenNotifications={() => setNotifOpen(true)} onOpenMobileNav={() => setMobileNavOpen(true)} wideLayout={wideLayout} onToggleWide={() => setWideLayout((w) => !w)} />
         </div>
       </div>
