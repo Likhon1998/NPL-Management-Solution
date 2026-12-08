@@ -4,9 +4,11 @@ import { AlarmClock, CalendarCheck, CalendarX, MoreVertical, PhoneCall, PhoneFor
 import type { CallSchedule } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
+import { DetailDrawer, DetailGrid } from '../../components/modals/DetailDrawer';
 import { PopoverMenu } from '../../components/common/PopoverMenu';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeline';
 import { KpiGrid, LoanCell, useAct, useConfirm, useRmData } from '../../components/rm/ui';
 import type { FieldDef } from '../../components/forms/types';
 import { useRefs } from '../../hooks/useData';
@@ -29,6 +31,7 @@ export function CallScheduleTab() {
   const [form, setForm] = useState(false);
   const [record, setRecord] = useState<CallSchedule | null>(null);
   const [resched, setResched] = useState<CallSchedule | null>(null);
+  const [detail, setDetail] = useState<CallSchedule | null>(null);
   const now = Date.now();
   const list = data.schedules;
   const scheduled = list.filter((s) => s.status === 'Scheduled');
@@ -88,6 +91,7 @@ export function CallScheduleTab() {
         searchText={(s) => `${refs.loanLabel(s.loanId)} ${refs.rmName(s.rmId)} ${s.purpose}`}
         defaultSort={{ key: 'when', dir: 'asc' }}
         actionsWidth="5.75rem"
+        onRowClick={(s) => setDetail(s)}
         toolbar={<button className="btn btn-primary btn-sm" onClick={() => setForm(true)}><Plus size={14} /> Schedule call</button>}
         actions={(s) => (
           <>
@@ -142,6 +146,38 @@ export function CallScheduleTab() {
         onSubmit={(v) => { if (resched && act(() => rescheduleCall(resched.id, String(v.scheduledFor), String(v.reason)), 'Call rescheduled')) setResched(null); }}
       />
       <RecordCallModal open={!!record} schedule={record} onClose={() => setRecord(null)} />
+      <DetailDrawer
+        open={!!detail}
+        onClose={() => setDetail(null)}
+        width="lg"
+        title={detail ? `${detail.purpose} · ${formatDateTime(detail.scheduledFor)}` : ''}
+        subtitle={detail ? `${refs.loanAccount(detail.loanId)} · ${refs.loanCustomer(detail.loanId)}` : undefined}
+        headerExtra={detail && <div className="flex gap-2"><StatusBadge status={detail.status} /><StatusBadge status={detail.priority} /></div>}
+        footer={
+          detail && (detail.status === 'Scheduled' || detail.status === 'Missed') ? (
+            <>
+              {detail.status === 'Scheduled' && <button className="btn btn-primary" onClick={() => { setRecord(detail); setDetail(null); }}>Record call</button>}
+              <button className="btn btn-secondary" onClick={() => { setResched(detail); setDetail(null); }}>Reschedule</button>
+            </>
+          ) : undefined
+        }
+      >
+        {detail && (
+          <div className="space-y-4">
+            <DetailGrid
+              items={[
+                { label: 'Scheduled for', value: formatDateTime(detail.scheduledFor) },
+                { label: 'Recovery Manager', value: refs.rmName(detail.rmId) },
+                { label: 'Purpose', value: detail.purpose },
+                { label: 'Priority', value: detail.priority },
+                { label: 'Status', value: detail.status },
+                { label: 'Notes', value: detail.notes || '—', wide: true },
+              ]}
+            />
+            <AuditHistoryTimeline collection="call_schedules" recordId={detail.id} />
+          </div>
+        )}
+      </DetailDrawer>
       <span className="sr-only"><CalendarX size={1} /></span>
     </div>
   );

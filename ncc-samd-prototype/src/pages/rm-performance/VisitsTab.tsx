@@ -30,7 +30,19 @@ export function VisitsTab() {
   const confirm = useConfirm();
   const today = todayISO();
   const [params, setParams] = useSearchParams();
-  const [view, setView] = useState<View>('schedule');
+  const viewParam = params.get('view');
+  const [view, setView] = useState<View>(viewParam === 'history' ? 'history' : 'schedule');
+  useEffect(() => {
+    const next: View = viewParam === 'history' ? 'history' : 'schedule';
+    setView((cur) => (cur === next ? cur : next));
+  }, [viewParam]);
+  const setVisitView = (next: View) => {
+    setView(next);
+    const p = new URLSearchParams(params);
+    if (next === 'history') p.set('view', 'history');
+    else p.delete('view');
+    setParams(p, { replace: true });
+  };
   const [form, setForm] = useState(false);
   const [presetLoan, setPresetLoan] = useState<{ loanId?: string; rmId?: string }>({});
   const [outcome, setOutcome] = useState<Visit | null>(null);
@@ -117,7 +129,7 @@ export function VisitsTab() {
         </div>
       </div>
 
-      <SubTabs<View> tabs={[{ key: 'schedule', label: 'Visit schedule', count: planned.length }, { key: 'history', label: 'Visit history', count: visits.length - planned.length }]} active={view} onChange={setView} />
+      <SubTabs<View> tabs={[{ key: 'schedule', label: 'Visit schedule', count: planned.length }, { key: 'history', label: 'Visit history', count: visits.length - planned.length }]} active={view} onChange={setVisitView} />
       <div key={view}>
         <DataTable
           data={rows}

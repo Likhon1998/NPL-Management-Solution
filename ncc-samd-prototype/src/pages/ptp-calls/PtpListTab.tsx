@@ -159,6 +159,7 @@ function PtpDrawer({ ptp, onClose, onAction }: { ptp: Ptp | null; onClose: () =>
         <>
           <button className="btn btn-secondary" onClick={() => onAction('edit')}>Edit</button>
           {open && <button className="btn btn-secondary" onClick={() => onAction('resched')}>Reschedule</button>}
+          {open && ptp.status !== 'Kept' && <button className="btn btn-secondary" onClick={() => onAction('kept')}>Mark kept</button>}
           {open && <button className="btn btn-danger" onClick={() => onAction('broken')}>Mark broken</button>}
           {ptp.status !== 'Broken' && ptp.paidAmount < ptp.promisedAmount && <button className="btn btn-primary" onClick={() => onAction('pay')}>Record payment</button>}
         </>

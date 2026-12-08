@@ -286,9 +286,7 @@ function BulkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
               {ids.length ? ` · ${formatBDTCompact(selectedOut)} outstanding` : ''}.
             </span>
           ) : (
-            from === UNASSIGNED
-              ? 'Select unassigned accounts, then choose the RM to allocate them to.'
-              : 'Select the RM whose accounts you want to allocate.'
+            'Select an RM or “Unassigned” to load accounts.'
           )}
         </div>
 
@@ -453,7 +451,7 @@ function AutoView() {
             <ScopeSelect label="Borrower type" value={scope.borrowerType} onChange={(v) => setScopeVal({ borrowerType: v })} options={toOptions(BORROWER_TYPES)} />
             <ScopeSelect label="DPD bucket" value={scope.dpdBucket} onChange={(v) => setScopeVal({ dpdBucket: v })} options={AGEING_BUCKETS.map((b) => ({ value: b, label: `${b} days` }))} />
             <ScopeSelect label="Currently with RM" value={scope.fromRmId} onChange={(v) => setScopeVal({ fromRmId: v })} options={data.rms.map((r) => ({ value: r.id, label: r.name }))} />
-            <label className="flex items-center gap-2 text-xs text-slate-700 sm:col-span-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={scope.unassignedOnly} onChange={(e) => setScopeVal({ unassignedOnly: e.target.checked })} /> Only accounts whose RM is inactive</label>
+            <label className="flex items-center gap-2 text-xs text-slate-700 sm:col-span-2"><input type="checkbox" className="h-4 w-4 rounded border-slate-300" checked={scope.unassignedOnly} onChange={(e) => setScopeVal({ unassignedOnly: e.target.checked })} /> Only accounts with no active RM (inactive or unassigned)</label>
           </div>
           <div className="mt-4 flex justify-end"><button className="btn btn-primary" onClick={run}><Play size={14} /> Run simulation</button></div>
         </Section>
