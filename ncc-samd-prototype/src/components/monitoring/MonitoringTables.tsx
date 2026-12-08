@@ -18,7 +18,7 @@ export function TableCard({ title, subtitle, to, linkLabel = 'View all', empty, 
         </div>
         {to && <Link to={to} className="shrink-0 rounded-full border border-navy-200 bg-white px-2.5 py-1 text-[11px] font-bold text-navy-700 shadow-sm transition hover:border-navy-400 hover:bg-navy-50">{linkLabel} →</Link>}
       </div>
-      {isEmpty ? <p className="py-8 text-center text-xs text-slate-400">{empty}</p> : <div className="overflow-x-auto px-2 py-2">{children}</div>}
+      {isEmpty ? <p className="py-8 text-center text-xs text-slate-400">{empty}</p> : <div className="overflow-x-hidden px-2 py-2">{children}</div>}
     </div>
   );
 }
@@ -30,7 +30,7 @@ export function TopOverdueTable({ rows, to }: { rows: LoanRow[]; to: string }) {
   const refs = useRefs();
   return (
     <TableCard title="Top overdue accounts" subtitle="Largest overdue amounts in the selected scope" to={to} empty="No overdue accounts for the selected filters." isEmpty={!rows.length}>
-      <table className="w-full min-w-max">
+      <table className="w-full table-fixed">
         <thead><tr><th className={th}>Account / borrower</th><th className={th}>Branch</th><th className={`${th} text-right`}>Overdue</th><th className={`${th} text-right`}>DPD</th><th className={th}>Class</th></tr></thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r) => (
@@ -51,7 +51,7 @@ export function TopOverdueTable({ rows, to }: { rows: LoanRow[]; to: string }) {
 export function PriorityTable({ rows }: { rows: { row: LoanRow; score: number; reasons: string[] }[] }) {
   return (
     <TableCard title="High priority recovery accounts" subtitle="Score = ageing + exposure + broken PTPs + contact gap + security shortfall" empty="No accounts at 30+ DPD for the selected filters." isEmpty={!rows.length}>
-      <table className="w-full min-w-max">
+      <table className="w-full table-fixed">
         <thead><tr><th className={th}>Account / borrower</th><th className={th}>Score</th><th className={th}>Why</th><th className={`${th} text-right`}>Overdue</th></tr></thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map(({ row, score, reasons }) => (

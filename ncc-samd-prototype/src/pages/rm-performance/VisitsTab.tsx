@@ -287,7 +287,7 @@ function OutcomeModal({ visit, onClose }: { visit: Visit | null; onClose: () => 
             </div>
           </div>
         </div>
-        <div className="sm:col-span-2"><AttachmentPicker kinds={['image', 'video']} drafts={files} onChange={setFiles} label="Photo / video evidence (optional)" hint="Stored in this browser only. Photos are resized automatically; large videos keep file details only." /></div>
+        <div className="sm:col-span-2"><AttachmentPicker kinds={['image', 'video', 'other']} drafts={files} onChange={setFiles} label="Photo / video / PDF visit report (optional)" hint="Stored in this browser only. Photos are resized automatically; PDFs and large videos keep content or file details only." /></div>
         {error && <div className="sm:col-span-2"><Banner tone="danger">{error}</Banner></div>}
       </div>
     </Modal>
@@ -315,7 +315,7 @@ function VisitDrawer({ visit, onClose }: { visit: Visit | null; onClose: () => v
           { label: 'GPS coordinates', value: fix ? `${fix.lat.toFixed(5)}, ${fix.lng.toFixed(5)}` : '—' },
         ]} />
         {target && <div><h4 className="section-title mb-2">Geofence view</h4><GeofenceMap target={target} fix={fix} radius={visit.radiusM ?? getGeofenceRadius()} /></div>}
-        <div><h4 className="section-title mb-2">Photos & videos</h4><AttachmentGallery ownerType="visit" ownerId={visit.id} removable /></div>
+        <div><h4 className="section-title mb-2">Photos, videos & visit reports</h4><AttachmentGallery ownerType="visit" ownerId={visit.id} removable /></div>
         <AuditHistoryTimeline collection="visits" recordId={visit.id} />
       </div>
     </DetailDrawer>

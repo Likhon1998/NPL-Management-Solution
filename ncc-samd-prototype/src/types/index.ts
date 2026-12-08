@@ -162,7 +162,7 @@ export interface Loan extends BaseEntity {
   accountNo: string;
   customerId: string;
   branchId: string;
-  /** Assigned Recovery Manager (must exist in rms) */
+  /** Assigned Recovery Manager; empty string when unassigned */
   rmId: string;
   product: string;
   retailType?: RetailType;

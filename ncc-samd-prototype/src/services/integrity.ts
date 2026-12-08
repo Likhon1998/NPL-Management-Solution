@@ -67,7 +67,7 @@ export function runIntegrityChecks(get: Accessor): IntegrityReport {
   };
 
   ref('loan-customer', 'Every loan belongs to an existing borrower', 'loans', 'customerId', customers);
-  ref('loan-rm', 'Every assigned loan references an existing RM', 'loans', 'rmId', rmSet);
+  ref('loan-rm', 'Every assigned loan references an existing RM', 'loans', 'rmId', rmSet, true);
   ref('loan-branch', 'Every loan references an existing branch', 'loans', 'branchId', branches);
   ref('loan-monitor', 'Every loan has an existing monitoring officer', 'loans', 'monitoringOfficerId', users);
   ref('rm-branch', 'Every RM belongs to an existing branch', 'rms', 'branchId', branches);

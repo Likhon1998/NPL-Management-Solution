@@ -8,7 +8,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { useRmData } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { computeRmMetrics, resolveWindow } from '../../services/rmEngine';
-import { formatBDT, formatDate, todayISO } from '../../utils/format';
+import { displayEID, formatBDT, formatDate, todayISO } from '../../utils/format';
 import { branchOptions, regionOptions, supervisorOptions, toOptions, userOptions } from '../../utils/options';
 import { getItem } from '../../services/storage';
 import { RmProfileDrawer } from './RmProfile';
@@ -17,7 +17,7 @@ import { useBank } from '../../theme/bankTheme';
 const DESIGNATIONS = ['Senior Recovery Manager', 'Recovery Manager', 'Assistant Recovery Manager'];
 
 const fields: FieldDef[] = [
-  { name: 'employeeId', label: 'Employee ID', type: 'text', required: true, placeholder: 'NCC-2100' },
+  { name: 'employeeId', label: 'Account ID (EID)', type: 'text', required: true, placeholder: 'NCC-2100', hint: 'Shown as EID: <id no>' },
   { name: 'name', label: 'Full name', type: 'text', required: true },
   { name: 'designation', label: 'Designation', type: 'select', required: true, options: toOptions(DESIGNATIONS) },
   { name: 'status', label: 'Status', type: 'select', required: true, options: toOptions(['Active', 'Inactive']), format: 'status' },
@@ -59,7 +59,7 @@ export function RmDirectoryTab() {
   }, [data, today]);
 
   const columns: Column<RecoveryManager>[] = [
-    { key: 'name', header: 'Recovery Manager', accessor: (r) => `${r.name} ${bank.id === 'nrb' ? r.employeeId.replace(/^NCC-/, 'NRB-') : r.employeeId}`, render: (r) => <div><div className="font-medium text-slate-800">{r.name}</div><div className="text-[11px] text-slate-500">{bank.id === 'nrb' ? r.employeeId.replace(/^NCC-/, 'NRB-') : r.employeeId}</div></div> },
+    { key: 'name', header: 'Recovery Manager', accessor: (r) => `${r.name} ${displayEID(r.employeeId, bank.id)}`, render: (r) => <div><div className="font-medium text-slate-800">{r.name}</div><div className="text-[11px] text-slate-500">{displayEID(r.employeeId, bank.id)}</div></div> },
     { key: 'designation', header: 'Designation' },
     { key: 'branch', header: 'Branch', accessor: (r) => refs.branchName(r.branchId) },
     { key: 'region', header: 'Region', accessor: (r) => refs.regionName(r.regionId) },

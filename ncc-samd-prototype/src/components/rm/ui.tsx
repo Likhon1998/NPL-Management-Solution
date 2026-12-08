@@ -141,10 +141,12 @@ export function SubTabs<T extends string>({ tabs, active, onChange }: { tabs: { 
 export function LoanCell({ loanId }: { loanId?: string }) {
   const refs = useRefs();
   if (!loanId) return <span className="text-slate-400">—</span>;
+  const account = refs.loanAccount(loanId);
+  const customer = refs.loanCustomer(loanId);
   return (
-    <div>
-      <div className="font-medium text-navy-800">{refs.loanAccount(loanId)}</div>
-      <div className="text-[11px] text-slate-500">{refs.loanCustomer(loanId)}</div>
+    <div className="min-w-0">
+      <div className="truncate font-medium text-navy-800" title={account}>{account}</div>
+      <div className="truncate text-[10px] text-slate-500" title={customer}>{customer}</div>
     </div>
   );
 }
@@ -250,17 +252,17 @@ export function RmFilterBar({ value: f, onChange, windowLabel }: { value: RmFilt
 const ACCEPT: Record<Attachment['kind'], string> = { image: 'image/*', video: 'video/*', audio: 'audio/*', other: '*/*' };
 const KIND_ICON = { image: FileImage, video: FileVideo, audio: FileAudio, other: FileText };
 
-export function AttachmentPicker({ kinds, drafts, onChange, label, hint, multiple = true }: { kinds: Attachment['kind'][]; drafts: AttachmentDraft[]; onChange: (d: AttachmentDraft[]) => void; label: string; hint?: string; multiple?: boolean }) {
+export function AttachmentPicker({ kinds, drafts, onChange, label, hint, multiple = true, pdfOnly = false }: { kinds: Attachment['kind'][]; drafts: AttachmentDraft[]; onChange: (d: AttachmentDraft[]) => void; label: string; hint?: string; multiple?: boolean; /** Restrict selection to PDF visit reports / documents */ pdfOnly?: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const accept = kinds.map((k) => ACCEPT[k]).join(',');
+  const accept = pdfOnly ? '.pdf,application/pdf' : kinds.map((k) => ACCEPT[k]).join(',');
   const pick = async (files: FileList | null) => {
     if (!files?.length) return;
     setBusy(true);
     const next = multiple ? [...drafts] : [];
     for (const file of Array.from(files)) {
       try {
-        next.push(await readFileAsDraft(file, kinds));
+        next.push(await readFileAsDraft(file, pdfOnly ? ['other'] : kinds, { pdfOnly }));
       } catch (e) {
         toast.error('File not added', (e as Error).message);
       }
@@ -275,10 +277,10 @@ export function AttachmentPicker({ kinds, drafts, onChange, label, hint, multipl
       <div className="label">{label}</div>
       <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 text-xs text-slate-600 transition hover:border-navy-400 hover:bg-white">
         <Upload size={15} className="text-navy-600" />
-        <span>{busy ? 'Reading file…' : `Choose ${kinds.join(' / ')} file${multiple ? '(s)' : ''} from this computer`}</span>
+        <span>{busy ? 'Reading file…' : pdfOnly ? `Choose PDF file${multiple ? '(s)' : ''} from this computer` : `Choose ${kinds.join(' / ')} file${multiple ? '(s)' : ''} from this computer`}</span>
         <input type="file" className="sr-only" accept={accept} multiple={multiple} onChange={(e) => { void pick(e.target.files); e.target.value = ''; }} aria-label={label} />
       </label>
-      <p className="mt-1 text-[11px] text-slate-500">{hint ?? 'Files stay in this browser (LocalStorage). Large files keep only their details.'}{full && ' Attachment storage is almost full.'}</p>
+      <p className="mt-1 text-[11px] text-slate-500">{hint ?? (pdfOnly ? 'PDF visit reports stay in this browser (LocalStorage). Larger files keep file details only.' : 'Files stay in this browser (LocalStorage). Large files keep only their details.')}{full && ' Attachment storage is almost full.'}</p>
       {drafts.length > 0 && (
         <ul className="mt-2 space-y-1.5">
           {drafts.map((d, i) => {
@@ -338,6 +340,11 @@ export function AttachmentGallery({ ownerType, ownerId, removable }: { ownerType
             {a.contentStored && a.dataUrl && a.kind === 'image' && <img src={a.dataUrl} alt={a.fileName} className="mt-2 max-h-48 rounded-md border border-slate-200" />}
             {a.contentStored && a.dataUrl && a.kind === 'video' && <video src={a.dataUrl} controls className="mt-2 max-h-48 w-full rounded-md" />}
             {a.contentStored && a.dataUrl && a.kind === 'audio' && <audio src={a.dataUrl} controls className="mt-2 w-full" />}
+            {a.contentStored && a.dataUrl && (a.mimeType === 'application/pdf' || a.fileName.toLowerCase().endsWith('.pdf')) && (
+              <a href={a.dataUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-[11px] font-semibold text-navy-700 hover:underline">
+                <FileText size={12} /> Open / download PDF
+              </a>
+            )}
             {!a.contentStored && a.note && <p className="mt-1.5 flex items-center gap-1 text-[11px] text-slate-500"><Paperclip size={11} /> {a.note}</p>}
           </li>
         );
@@ -370,10 +377,10 @@ export function MiniTable<T extends object>({
 }) {
   if (!rows.length) return <p className="rounded-lg border border-dashed border-slate-200 py-5 text-center text-xs text-slate-400">{empty}</p>;
   return (
-    <div className="overflow-x-auto rounded-lg border border-slate-200">
-      <table className="w-full text-xs">
+    <div className="overflow-x-hidden rounded-lg border border-slate-200">
+      <table className="w-full table-fixed text-xs">
         <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500">
-          <tr>{cols.map((c) => <th key={c.header} className={cn('px-2.5 py-1.5 font-semibold', c.right && 'text-right')}>{c.header}</th>)}</tr>
+          <tr>{cols.map((c) => <th key={c.header} className={cn('px-2 py-1.5 font-semibold', c.right && 'text-right')}>{c.header}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((r, i) => (
@@ -383,7 +390,7 @@ export function MiniTable<T extends object>({
               className={onRowClick ? 'cursor-pointer hover:bg-slate-50' : undefined}
             >
               {cols.map((c) => (
-                <td key={c.header} className={cn('px-2.5 py-1.5', c.right && 'text-right tabular-nums')}>
+                <td key={c.header} className={cn('max-w-0 truncate px-2 py-1.5', c.right && 'text-right tabular-nums')}>
                   {c.cell(r)}
                 </td>
               ))}

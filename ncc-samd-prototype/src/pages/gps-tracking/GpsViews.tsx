@@ -17,7 +17,7 @@ import { useToast } from '../../hooks/useToast';
 import { getParamNumber, isLiveLoan } from '../../services/derived';
 import { haversineM, simulateGpsPing } from '../../services/gps';
 import { createRecord, updateRecord } from '../../services/repository';
-import { formatBDTCompact, formatDate, formatDateTime, timeAgo, todayISO } from '../../utils/format';
+import { formatBDTCompact, formatDate, formatDateTime, formatEID, timeAgo, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
 import { GeofenceMap } from '../rm-performance/VisitsTab';
 import { ActivityTimeline } from './ActivityTimeline';
@@ -77,7 +77,7 @@ export function RmAccountsDrawer({
     <DetailDrawer
       open={!!rm}
       onClose={onClose}
-      title={`${rm.name} (${rm.employeeId})`}
+      title={`${rm.name} (${formatEID(rm.employeeId)})`}
       subtitle={`${branch?.name ?? rm.branchId} · ${region?.name ?? rm.regionId} · ${rm.zone}`}
       width="xl"
     >
@@ -186,11 +186,11 @@ export function RmActivityStatusPanel({
     {
       key: 'name',
       header: 'Recovery Manager',
-      accessor: (r) => `${r.name} ${r.employeeId}`,
+      accessor: (r) => `${r.name} ${formatEID(r.employeeId)}`,
       render: (r) => (
         <div>
           <div className="font-medium text-navy-800">{r.name}</div>
-          <div className="text-[11px] text-slate-500">{r.employeeId} · {r.designation}</div>
+          <div className="text-[11px] text-slate-500">{formatEID(r.employeeId)} · {r.designation}</div>
         </div>
       ),
     },

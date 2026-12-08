@@ -10,12 +10,12 @@ import { useConfirm } from '../../hooks/useConfirm';
 import { useToast } from '../../hooks/useToast';
 import { updateRecord, writeAudit } from '../../services/repository';
 import { getAll, getItem } from '../../services/storage';
-import { formatDateTime } from '../../utils/format';
+import { displayEID, employeeIdNumber, formatDateTime } from '../../utils/format';
 import { useBank } from '../../theme/bankTheme';
 import { branchOptions, departmentOptions, regionOptions, roleOptions, toOptions } from '../../utils/options';
 
 const fields: FieldDef[] = [
-  { name: 'employeeId', label: 'Employee ID', type: 'text', required: true, placeholder: 'e.g. NCC-1401', validate: (v) => (/^[A-Z0-9-]{3,20}$/.test(String(v).trim()) ? undefined : 'Use 3–20 uppercase letters, digits or hyphens') },
+  { name: 'employeeId', label: 'Account ID (EID)', type: 'text', required: true, placeholder: 'e.g. NCC-1401', hint: 'Stored as the id number; shown everywhere as EID: <id>', validate: (v) => (/^[A-Z0-9-]{3,20}$/.test(employeeIdNumber(String(v))) ? undefined : 'Use 3–20 uppercase letters, digits or hyphens') },
   { name: 'name', label: 'Full name', type: 'text', required: true },
   { name: 'username', label: 'Username', type: 'text', required: true, disabled: (_v, isEdit) => isEdit, validate: (v) => (/^[a-z0-9._-]{3,24}$/.test(String(v)) ? undefined : 'Use 3–24 lowercase letters, digits, . _ -') },
   { name: 'designation', label: 'Designation', type: 'text', required: true },
@@ -47,7 +47,7 @@ export function UsersTab() {
   const deptName = (u: User) => (u.departmentId ? departments.find((d) => d.id === u.departmentId)?.name : undefined) ?? '—';
 
   const columns: Column<User>[] = [
-    { key: 'employeeId', header: 'Emp. ID', accessor: (u) => (bank.id === 'nrb' ? (u.employeeId ?? '').replace(/^NCC-/, 'NRB-') : u.employeeId ?? ''), render: (u) => <span className="font-mono text-xs font-semibold text-navy-800">{u.employeeId ? (bank.id === 'nrb' ? u.employeeId.replace(/^NCC-/, 'NRB-') : u.employeeId) : '—'}</span> },
+    { key: 'employeeId', header: 'Account ID', accessor: (u) => displayEID(u.employeeId, bank.id), render: (u) => <span className="font-mono text-xs font-semibold text-navy-800">{displayEID(u.employeeId, bank.id)}</span> },
     { key: 'name', header: 'User', render: (u) => <div><div className="font-medium text-slate-800">{u.name}</div><div className="text-[11px] text-slate-500">@{u.username} · {u.email}</div></div>, accessor: (u) => `${u.employeeId ?? ''} ${u.name} ${u.username} ${u.email} ${u.phone}` },
     { key: 'phone', header: 'Phone', accessor: (u) => u.phone },
     { key: 'role', header: 'Role', accessor: (u) => roles.find((r) => r.id === u.roleId)?.name ?? '' },
@@ -91,11 +91,11 @@ export function UsersTab() {
       deleteGuard={(u) => (u.id === me?.id ? 'You cannot delete your own account.' : isLastAdmin(u) ? 'At least one active administrator is required.' : undefined)}
       prepare={(v, existing) => {
         const username = String(v.username ?? existing?.username);
-        const employeeId = String(v.employeeId ?? existing?.employeeId ?? '').trim().toUpperCase();
-        if (!employeeId) throw new Error('Employee ID is required.');
+        const employeeId = employeeIdNumber(String(v.employeeId ?? existing?.employeeId ?? '')).toUpperCase();
+        if (!employeeId) throw new Error('Account ID (EID) is required.');
         if (getAll('users').some((u) => u.id !== existing?.id && u.username === username)) throw new Error(`Username "${username}" is already taken.`);
-        if (getAll('users').some((u) => u.id !== existing?.id && (u.employeeId ?? '').toUpperCase() === employeeId)) {
-          throw new Error(`Employee ID "${employeeId}" is already assigned.`);
+        if (getAll('users').some((u) => u.id !== existing?.id && employeeIdNumber(u.employeeId).toUpperCase() === employeeId)) {
+          throw new Error(`Account ID "${displayEID(employeeId, bank.id)}" is already assigned.`);
         }
         if (existing && existing.id === me?.id && v.status !== 'Active') throw new Error('You cannot deactivate or lock your own account.');
         if (existing && isLastAdmin(existing) && (v.roleId !== existing.roleId || v.status !== 'Active')) throw new Error('At least one active administrator is required.');

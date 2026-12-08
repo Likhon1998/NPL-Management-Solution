@@ -10,7 +10,7 @@ import { useCollection } from '../../hooks/useData';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useToast } from '../../hooks/useToast';
 import { terminateSession } from '../../services/auth';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, formatEID } from '../../utils/format';
 import { toOptions } from '../../utils/options';
 
 type View = 'sessions' | 'summary' | 'stream';
@@ -66,7 +66,7 @@ export function UserActivityTab() {
   ];
 
   const summaryCols: Column<(typeof userSummaryRows)[number]>[] = [
-    { key: 'employeeId', header: 'Emp. ID', render: (r) => <span className="font-mono text-xs font-semibold text-navy-800">{r.employeeId}</span> },
+    { key: 'employeeId', header: 'Account ID', render: (r) => <span className="font-mono text-xs font-semibold text-navy-800">{formatEID(r.employeeId === '—' ? '' : r.employeeId)}</span> },
     { key: 'name', header: 'User', accessor: (r) => `${r.name} ${r.username}`, render: (r) => <div><div className="font-medium text-slate-800">{r.name}</div><div className="text-[11px] text-slate-500">@{r.username} · {r.role}</div></div> },
     { key: 'lastLoginAt', header: 'Last Login', accessor: (r) => r.lastLoginAt, render: (r) => formatDateTime(r.lastLoginAt) },
     { key: 'sessions', header: 'Sessions (Active)', align: 'right', accessor: (r) => r.sessionCount, render: (r) => `${r.sessionCount} (${r.activeSessions} live)` },

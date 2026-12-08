@@ -97,7 +97,7 @@ function AssignedView() {
         searchText={(l) => `${refs.loanLabel(l.id)} ${refs.rmName(l.rmId)}`}
         defaultSort={{ key: 'dpd', dir: 'desc' }}
         onRowClick={(l) => setTarget(l)}
-        toolbar={<button className="btn btn-secondary btn-sm" onClick={() => setBulk(true)}><Users size={14} /> Bulk reassign</button>}
+        toolbar={<button className="btn btn-secondary btn-sm" onClick={() => setBulk(true)}><Users size={14} /> Bulk allocation</button>}
         actions={(l) => <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setTarget(l); }}><UserCog size={14} /> Allocate</button>}
       />
       <FormModal
@@ -119,6 +119,8 @@ function AssignedView() {
   );
 }
 
+const UNASSIGNED = '__unassigned__';
+
 function BulkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const data = useRmData();
   const refs = useRefs();
@@ -128,60 +130,238 @@ function BulkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [bucket, setBucket] = useState('');
   const [reason, setReason] = useState('');
   const [moveOpen, setMoveOpen] = useState(true);
-  const ids = data.loans.filter((l) => isLiveLoan(l) && l.rmId === from && (!bucket || ageingBucket(l.dpd) === bucket)).map((l) => l.id);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  const isUnassignedLoan = (l: Loan) => !l.rmId || !refs.rms.has(l.rmId);
+  const matchesFrom = (l: Loan, fromKey: string) => (fromKey === UNASSIGNED ? isUnassignedLoan(l) : l.rmId === fromKey);
+
+  const candidates = useMemo(
+    () =>
+      data.loans
+        .filter((l) => isLiveLoan(l) && matchesFrom(l, from) && (!bucket || ageingBucket(l.dpd) === bucket))
+        .sort((a, b) => b.outstanding - a.outstanding || a.accountNo.localeCompare(b.accountNo)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refs.rms identity is stable enough for this modal
+    [data.loans, from, bucket, refs.rms],
+  );
+
+  const unassignedCount = useMemo(
+    () => data.loans.filter((l) => isLiveLoan(l) && isUnassignedLoan(l)).length,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [data.loans, refs.rms],
+  );
+
+  const syncSelection = (fromKey: string, dpdBucket: string, keep?: Set<string>) => {
+    const next = data.loans
+      .filter((l) => isLiveLoan(l) && matchesFrom(l, fromKey) && (!dpdBucket || ageingBucket(l.dpd) === dpdBucket))
+      .map((l) => l.id);
+    if (!keep) {
+      setSelected(new Set(next));
+      return;
+    }
+    setSelected(new Set(next.filter((id) => keep.has(id))));
+  };
+
+  const ids = candidates.filter((l) => selected.has(l.id)).map((l) => l.id);
+  const selectedOut = candidates.filter((l) => selected.has(l.id)).reduce((s, l) => s + l.outstanding, 0);
+  const allChecked = candidates.length > 0 && ids.length === candidates.length;
+  const someChecked = ids.length > 0 && ids.length < candidates.length;
   const active = data.rms.filter((r) => r.status === 'Active');
   const invalid = !from || !to || from === to || !reason.trim() || !ids.length;
-  const close = () => { setFrom(''); setTo(''); setBucket(''); setReason(''); onClose(); };
+
+  const close = () => {
+    setFrom('');
+    setTo('');
+    setBucket('');
+    setReason('');
+    setMoveOpen(true);
+    setSelected(new Set());
+    onClose();
+  };
+
+  const toggleOne = (id: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAll = () => {
+    if (allChecked) setSelected(new Set());
+    else setSelected(new Set(candidates.map((l) => l.id)));
+  };
+
   return (
     <Modal
       open={open}
+      size="lg"
       onClose={close}
-      title="Bulk reassign accounts"
-      subtitle="Move every live account of one RM (optionally one DPD bucket) to another RM"
+      title="Bulk allocation"
+      subtitle="Choose a Recovery Manager or Unassigned, tick the accounts, then allocate them to an RM"
       footer={
         <>
-          <button className="btn btn-secondary" onClick={close}>Cancel</button>
+          <button type="button" className="btn btn-secondary" onClick={close}>Cancel</button>
           <button
+            type="button"
             className="btn btn-primary"
             disabled={invalid}
             onClick={() => {
-              const ok = act(() => allocateLoans(ids, to, { method: 'Reassignment', reason, moveOpenItems: moveOpen }), 'Accounts reassigned', (r) => `${r.moved} account(s) moved to ${refs.rmName(to)}${r.skipped.length ? ` · ${r.skipped.length} skipped` : ''}`);
+              const ok = act(
+                () => allocateLoans(ids, to, { method: from === UNASSIGNED ? 'Manual' : 'Reassignment', reason, moveOpenItems: moveOpen }),
+                'Accounts allocated',
+                (r) => `${r.moved} account(s) moved to ${refs.rmName(to)}${r.skipped.length ? ` · ${r.skipped.length} skipped` : ''}`,
+              );
               if (ok) close();
             }}
           >
-            Reassign {ids.length || ''} account(s)
+            Allocate {ids.length || ''} account(s)
           </button>
         </>
       }
     >
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="label">From RM <span className="text-red-500">*</span></label>
-          <select className="input" value={from} onChange={(e) => setFrom(e.target.value)}>
+          <label className="label" htmlFor="bulk-from-rm">From RM <span className="text-red-500">*</span></label>
+          <select
+            id="bulk-from-rm"
+            className="input"
+            value={from}
+            onChange={(e) => {
+              const rmId = e.target.value;
+              setFrom(rmId);
+              if (to === rmId) setTo('');
+              syncSelection(rmId, bucket);
+            }}
+          >
             <option value="">Select…</option>
-            {data.rms.map((r) => <option key={r.id} value={r.id}>{r.name}{r.status !== 'Active' ? ' (inactive)' : ''}</option>)}
+            <option value={UNASSIGNED}>Unassigned ({unassignedCount})</option>
+            {data.rms.map((r) => (
+              <option key={r.id} value={r.id}>{r.name}{r.status !== 'Active' ? ' (inactive)' : ''}</option>
+            ))}
           </select>
         </div>
         <div>
-          <label className="label">To RM <span className="text-red-500">*</span></label>
-          <select className="input" value={to} onChange={(e) => setTo(e.target.value)}>
+          <label className="label" htmlFor="bulk-to-rm">To RM <span className="text-red-500">*</span></label>
+          <select id="bulk-to-rm" className="input" value={to} onChange={(e) => setTo(e.target.value)}>
             <option value="">Select…</option>
-            {active.filter((r) => r.id !== from).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+            {active.filter((r) => r.id !== from).map((r) => (
+              <option key={r.id} value={r.id}>{r.name}</option>
+            ))}
           </select>
         </div>
         <div>
-          <label className="label">DPD bucket (optional)</label>
-          <select className="input" value={bucket} onChange={(e) => setBucket(e.target.value)}>
+          <label className="label" htmlFor="bulk-dpd">DPD bucket (optional)</label>
+          <select
+            id="bulk-dpd"
+            className="input"
+            value={bucket}
+            onChange={(e) => {
+              const next = e.target.value;
+              setBucket(next);
+              syncSelection(from, next, selected);
+            }}
+          >
             <option value="">All buckets</option>
-            {AGEING_BUCKETS.map((b) => <option key={b} value={b}>{b} days</option>)}
+            {AGEING_BUCKETS.map((b) => (
+              <option key={b} value={b}>{b} days</option>
+            ))}
           </select>
         </div>
-        <div className="flex items-end text-xs text-slate-600">{from ? <span><b>{ids.length}</b> account(s) will move{ids.length ? ` (${formatBDTCompact(data.loans.filter((l) => ids.includes(l.id)).reduce((s, l) => s + l.outstanding, 0))} outstanding)` : ''}.</span> : 'Select the RM to move accounts from.'}</div>
-        <div className="sm:col-span-2">
-          <label className="label">Reason <span className="text-red-500">*</span></label>
-          <textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. RM on extended leave" />
+        <div className="flex items-end text-xs text-slate-600">
+          {from ? (
+            <span>
+              <b>{ids.length}</b> of {candidates.length} account(s) selected
+              {ids.length ? ` · ${formatBDTCompact(selectedOut)} outstanding` : ''}.
+            </span>
+          ) : (
+            from === UNASSIGNED
+              ? 'Select unassigned accounts, then choose the RM to allocate them to.'
+              : 'Select the RM whose accounts you want to allocate.'
+          )}
         </div>
-        <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2"><input type="checkbox" checked={moveOpen} onChange={(e) => setMoveOpen(e.target.checked)} className="h-4 w-4 rounded border-slate-300" /> Move pending PTPs, open tasks, planned visits and scheduled calls too</label>
+
+        <div className="sm:col-span-2">
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <label className="label mb-0">Accounts to allocate <span className="text-red-500">*</span></label>
+            {from && candidates.length > 0 && (
+              <div className="flex items-center gap-2 text-[11px]">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={toggleAll}>
+                  {allChecked ? 'Clear all' : 'Select all'}
+                </button>
+              </div>
+            )}
+          </div>
+          {!from ? (
+            <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-6 text-center text-xs text-slate-500">
+              Choose a From RM (or Unassigned) to load accounts.
+            </p>
+          ) : candidates.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-200 bg-slate-50 px-3 py-6 text-center text-xs text-slate-500">
+              {from === UNASSIGNED
+                ? `No unassigned live accounts${bucket ? ` in the ${bucket} DPD bucket` : ''}.`
+                : `No live accounts for this RM${bucket ? ` in the ${bucket} DPD bucket` : ''}.`}
+            </p>
+          ) : (
+            <div className="max-h-64 overflow-y-auto rounded-lg border border-slate-200">
+              <table className="w-full table-fixed text-xs">
+                <thead className="sticky top-0 bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="w-10 px-2 py-1.5">
+                      <input
+                        type="checkbox"
+                        className="h-3.5 w-3.5 rounded border-slate-300"
+                        checked={allChecked}
+                        ref={(el) => {
+                          if (el) el.indeterminate = someChecked;
+                        }}
+                        onChange={toggleAll}
+                        aria-label="Select all accounts"
+                      />
+                    </th>
+                    <th className="px-2 py-1.5">Account / borrower</th>
+                    <th className="w-[18%] px-2 py-1.5 text-right">Outstanding</th>
+                    <th className="w-[12%] px-2 py-1.5 text-right">DPD</th>
+                    <th className="w-[14%] px-2 py-1.5">Class</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {candidates.map((l) => {
+                    const checked = selected.has(l.id);
+                    return (
+                      <tr key={l.id} className={cn('hover:bg-navy-50/40', checked && 'bg-navy-50/30')}>
+                        <td className="px-2 py-1.5 align-middle">
+                          <input
+                            type="checkbox"
+                            className="h-3.5 w-3.5 rounded border-slate-300"
+                            checked={checked}
+                            onChange={() => toggleOne(l.id)}
+                            aria-label={`Select ${l.accountNo}`}
+                          />
+                        </td>
+                        <td className="px-2 py-1.5">
+                          <LoanCell loanId={l.id} />
+                        </td>
+                        <td className="px-2 py-1.5 text-right tabular-nums font-medium text-slate-800">{formatBDT(l.outstanding)}</td>
+                        <td className="px-2 py-1.5 text-right tabular-nums">{l.dpd}</td>
+                        <td className="px-2 py-1.5"><StatusBadge status={l.classification} /></td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="bulk-reason">Reason <span className="text-red-500">*</span></label>
+          <textarea id="bulk-reason" className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. RM on extended leave" />
+        </div>
+        <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-2">
+          <input type="checkbox" checked={moveOpen} onChange={(e) => setMoveOpen(e.target.checked)} className="h-4 w-4 rounded border-slate-300" />
+          Move pending PTPs, open tasks, planned visits and scheduled calls too
+        </label>
       </div>
     </Modal>
   );

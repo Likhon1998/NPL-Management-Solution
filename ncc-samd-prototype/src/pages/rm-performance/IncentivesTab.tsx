@@ -11,7 +11,7 @@ import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeli
 import { Banner, KpiGrid, KV, Section, useAct, useCan, useConfirm, useRmData } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { approveIncentive, calculateIncentives, getIncentiveConfig, markIncentivePaid, rejectIncentive, saveIncentiveConfig, submitIncentive } from '../../services/rmOps';
-import { addMonths, formatBDT, formatBDTCompact, formatDate, formatDateTime, monthKey, monthLabel, todayISO } from '../../utils/format';
+import { addMonths, formatBDT, formatBDTCompact, formatDate, formatDateTime, formatEID, monthKey, monthLabel, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
 import { useBank } from '../../theme/bankTheme';
 
@@ -45,7 +45,7 @@ export function IncentivesTab() {
 
   const columns: Column<Incentive>[] = [
     { key: 'period', header: 'Period', accessor: (i) => i.period, render: (i) => monthLabel(i.period) },
-    { key: 'rm', header: 'Recovery Manager', accessor: (i) => refs.rmName(i.rmId), render: (i) => <div><div className="font-medium text-slate-800">{refs.rmName(i.rmId)}</div><div className="text-[11px] text-slate-500">{refs.rms.get(i.rmId)?.employeeId}</div></div> },
+    { key: 'rm', header: 'Recovery Manager', accessor: (i) => refs.rmName(i.rmId), render: (i) => <div><div className="font-medium text-slate-800">{refs.rmName(i.rmId)}</div><div className="text-[11px] text-slate-500">{formatEID(refs.rms.get(i.rmId)?.employeeId)}</div></div> },
     { key: 'recovery', header: 'Recovered', align: 'right', accessor: (i) => i.recoveryAmount, render: (i) => formatBDT(i.recoveryAmount) },
     { key: 'ach', header: 'Target achieved', align: 'right', accessor: (i) => i.achievementPct, render: (i) => `${i.achievementPct}%` },
     { key: 'base', header: 'Base', align: 'right', accessor: (i) => i.baseIncentive, render: (i) => formatBDT(i.baseIncentive) },

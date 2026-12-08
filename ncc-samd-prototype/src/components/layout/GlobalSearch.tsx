@@ -4,6 +4,7 @@ import { Building2, FileText, Landmark, Scale, Search, TrendingUp, UserCog, User
 import { useCollection } from '../../hooks/useData';
 import { MODULES } from '../../data/modules';
 import { getBank } from '../../theme/bankTheme';
+import { displayEID } from '../../utils/format';
 
 interface Hit {
   key: string;
@@ -62,7 +63,7 @@ export function GlobalSearch() {
     take(loans, (l) => l.accountNo.toLowerCase().includes(term) || (custMap.get(l.customerId)?.name ?? '').toLowerCase().includes(term) || l.id.toLowerCase().includes(term), (l) => ({ key: l.id, type: 'Loan', title: l.accountNo, subtitle: `${custMap.get(l.customerId)?.name} · ${l.classification} · ${l.dpd} DPD`, to: `/loan-monitoring/loans/${l.id}`, icon: Landmark }));
     take(customers, (c) => c.name.toLowerCase().includes(term) || c.businessName.toLowerCase().includes(term), (c) => ({ key: c.id, type: 'Customer', title: c.name, subtitle: c.businessName, to: `/documentation/borrowers/${c.id}`, icon: Users }));
     take(legal, (c) => c.caseNo.toLowerCase().includes(term), (c) => ({ key: c.id, type: 'Legal case', title: c.caseNo, subtitle: `${c.court} · ${c.stage}`, to: `/legal/cases/${c.id}`, icon: Scale }));
-    take(rms, (r) => r.name.toLowerCase().includes(term) || r.employeeId.toLowerCase().includes(term), (r) => ({ key: r.id, type: 'Recovery Manager', title: r.name, subtitle: `${getBank() === 'nrb' ? r.employeeId.replace(/^NCC-/, 'NRB-') : r.employeeId} · ${r.zone}`, to: `/rm-performance?tab=directory&open=${r.id}`, icon: TrendingUp }));
+    take(rms, (r) => r.name.toLowerCase().includes(term) || r.employeeId.toLowerCase().includes(term) || displayEID(r.employeeId, getBank()).toLowerCase().includes(term), (r) => ({ key: r.id, type: 'Recovery Manager', title: r.name, subtitle: `${displayEID(r.employeeId, getBank())} · ${r.zone}`, to: `/rm-performance?tab=directory&open=${r.id}`, icon: TrendingUp }));
     take(collaterals, (c) => c.description.toLowerCase().includes(term) || c.ownerName.toLowerCase().includes(term) || c.id.toLowerCase().includes(term), (c) => ({ key: c.id, type: 'Security', title: `${c.id} · ${c.description}`, subtitle: `${c.type} · ${c.ownerName}`, to: `/collateral/securities/${c.id}`, icon: Building2 }), 3);
     take(writeOffs, (w) => {
       const l = loans.find((x) => x.id === w.loanId);

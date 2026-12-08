@@ -17,6 +17,8 @@ export interface Column<T> {
   align?: 'left' | 'right' | 'center';
   className?: string;
   exportable?: boolean;
+  /** Optional CSS width for table-fixed layout (e.g. '8%', '6.5rem') */
+  width?: string;
 }
 
 export interface FilterDef<T> {
@@ -51,6 +53,8 @@ interface DataTableProps<T extends { id: string }> {
   searchText?: (row: T) => string;
   /** Extra content rendered above the table inside the card */
   header?: ReactNode;
+  /** Width reserved for the trailing actions column (default fits icon buttons). */
+  actionsWidth?: string;
 }
 
 function valueOf<T>(col: Column<T>, row: T): string | number | boolean | null | undefined {
@@ -80,6 +84,7 @@ export function DataTable<T extends { id: string }>({
   initialFilters,
   searchText,
   header,
+  actionsWidth = '5.75rem',
 }: DataTableProps<T>) {
   const [query, setQuery] = useState('');
   const [filterValues, setFilterValues] = useState<Record<string, string>>(initialFilters ?? {});
@@ -177,36 +182,42 @@ export function DataTable<T extends { id: string }>({
         </div>
       )}
 
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-max border-collapse">
+      <div className="overflow-x-hidden">
+        <table className="w-full table-fixed border-collapse">
+          <colgroup>
+            {columns.map((c) => (
+              <col key={c.key} style={c.width ? { width: c.width } : undefined} />
+            ))}
+            {actions && <col style={{ width: actionsWidth }} />}
+          </colgroup>
           <thead>
             <tr>
               {columns.map((c) => {
                 const sortable = c.sortable !== false;
                 const active = sort?.key === c.key;
                 return (
-                  <th key={c.key} className={cn('th', c.align === 'right' && 'text-right', c.align === 'center' && 'text-center', sortable && 'cursor-pointer select-none hover:text-navy-700')} onClick={sortable ? () => toggleSort(c.key) : undefined} aria-sort={active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
-                    <span className={cn('inline-flex items-center gap-1', c.align === 'right' && 'flex-row-reverse')}>
-                      {c.header}
-                      {sortable && (active ? sort?.dir === 'asc' ? <ArrowUp size={12} /> : <ArrowDown size={12} /> : <ArrowUpDown size={11} className="opacity-30" />)}
+                  <th key={c.key} title={c.header} className={cn('th', c.align === 'right' && 'text-right', c.align === 'center' && 'text-center', sortable && 'cursor-pointer select-none hover:text-navy-700', c.className)} onClick={sortable ? () => toggleSort(c.key) : undefined} aria-sort={active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+                    <span className={cn('inline-flex max-w-full items-start gap-0.5', c.align === 'right' && 'flex-row-reverse')}>
+                      <span className="min-w-0">{c.header}</span>
+                      {sortable && (active ? sort?.dir === 'asc' ? <ArrowUp size={11} className="mt-0.5 shrink-0" /> : <ArrowDown size={11} className="mt-0.5 shrink-0" /> : <ArrowUpDown size={10} className="mt-0.5 shrink-0 opacity-30" />)}
                     </span>
                   </th>
                 );
               })}
-              {actions && <th className="th w-px text-right">Actions</th>}
+              {actions && <th className="th text-right" title="Actions"> </th>}
             </tr>
           </thead>
           <tbody>
             {pageRows.map((row) => (
               <tr key={row.id} className={cn('group transition-colors hover:bg-navy-50/50', onRowClick && 'cursor-pointer', rowClassName?.(row))} onClick={onRowClick ? () => onRowClick(row) : undefined}>
                 {columns.map((c) => (
-                  <td key={c.key} className={cn('td', c.align === 'right' && 'text-right tabular-nums', c.align === 'center' && 'text-center', c.className)}>
-                    {c.render ? c.render(row) : (valueOf(c, row) as ReactNode) ?? '—'}
+                  <td key={c.key} className={cn('td overflow-hidden', c.align === 'right' && 'text-right tabular-nums', c.align === 'center' && 'text-center', c.className)}>
+                    <div className="min-w-0 max-w-full overflow-hidden">{c.render ? c.render(row) : (valueOf(c, row) as ReactNode) ?? '—'}</div>
                   </td>
                 ))}
                 {actions && (
-                  <td className="td w-px whitespace-nowrap text-right" onClick={(e) => e.stopPropagation()}>
-                    {actions(row)}
+                  <td className="td overflow-visible whitespace-nowrap text-right align-middle" onClick={(e) => e.stopPropagation()}>
+                    <div className="inline-flex max-w-full items-center justify-end gap-0.5">{actions(row)}</div>
                   </td>
                 )}
               </tr>

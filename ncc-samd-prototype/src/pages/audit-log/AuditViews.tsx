@@ -16,7 +16,7 @@ import { DetailDrawer } from '../../components/modals/DetailDrawer';
 import { COLLECTION_META } from '../../data/collections';
 import { recordReadAudit } from '../../services/repository';
 import { useToast } from '../../hooks/useToast';
-import { formatDateTime } from '../../utils/format';
+import { formatDateTime, formatEID } from '../../utils/format';
 import { toOptions } from '../../utils/options';
 
 const uniq = (arr: string[]) => [...new Set(arr.filter(Boolean))].sort();
@@ -89,8 +89,8 @@ export function AuditDetailDrawer({
       <div className="space-y-4 text-xs">
         <div className="grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 sm:grid-cols-3">
           <div>
-            <div className="text-[11px] text-slate-400">User ID</div>
-            <div className="mt-0.5 font-mono font-medium text-slate-800">{emp?.employeeId ?? entry.userId}</div>
+            <div className="text-[11px] text-slate-400">Account ID</div>
+            <div className="mt-0.5 font-mono font-medium text-slate-800">{emp?.employeeId ? formatEID(emp.employeeId) : entry.userId}</div>
           </div>
           <div>
             <div className="text-[11px] text-slate-400">Employee Name</div>
@@ -237,7 +237,7 @@ export function AuditTable({
   extraHeader?: React.ReactNode;
 }) {
   const columns: Column<AuditLog>[] = [
-    { key: 'userId', header: 'User ID', accessor: (l) => userById.get(l.userId)?.employeeId ?? l.userId, render: (l) => <span className="font-mono text-xs text-slate-700">{userById.get(l.userId)?.employeeId ?? l.userId}</span> },
+    { key: 'userId', header: 'Account ID', accessor: (l) => formatEID(userById.get(l.userId)?.employeeId) !== '—' ? formatEID(userById.get(l.userId)?.employeeId) : l.userId, render: (l) => <span className="font-mono text-xs text-slate-700">{userById.get(l.userId)?.employeeId ? formatEID(userById.get(l.userId)?.employeeId) : l.userId}</span> },
     {
       key: 'userName',
       header: 'Employee Name',
@@ -313,7 +313,7 @@ export function UserActivityPanel({
   }, [logs, users]);
 
   const cols: Column<(typeof summary)[number]>[] = [
-    { key: 'employeeId', header: 'User ID', accessor: (r) => r.employeeId, render: (r) => <span className="font-mono text-xs">{r.employeeId}</span> },
+    { key: 'employeeId', header: 'Account ID', accessor: (r) => formatEID(r.employeeId), render: (r) => <span className="font-mono text-xs">{formatEID(r.employeeId)}</span> },
     { key: 'name', header: 'Employee Name', accessor: (r) => r.name, render: (r) => <div><div className="font-medium text-navy-800">{r.name}</div><div className="text-[11px] text-slate-400">{r.designation}</div></div> },
     { key: 'status', header: 'Account', render: (r) => <StatusBadge status={r.status} /> },
     { key: 'total', header: 'Total Events', align: 'right' },

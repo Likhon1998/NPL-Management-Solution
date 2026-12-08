@@ -17,7 +17,7 @@ import { todayISO } from '../utils/format';
 /** Key namespace version (kept so existing keys stay recognisable). */
 export const DB_VERSION = 1;
 /** Data-shape version. Bump when seed/record structure changes – older local data is migrated by a clean re-seed. */
-export const SCHEMA_VERSION = 16;
+export const SCHEMA_VERSION = 17;
 export const STORAGE_PREFIX = `ncc_lrs_v${DB_VERSION}_`;
 const META_KEY = `${STORAGE_PREFIX}meta`;
 const REPORT_KEY = `${STORAGE_PREFIX}startup_report`;

@@ -266,6 +266,16 @@ export function buildSeedData(): SeedData {
       return { id: seedId('field_history', i + 1), createdAt: h.at, updatedAt: h.at, collection: h.collection, recordId: h.recordId, field: h.field, oldValue: h.oldValue, newValue: h.newValue, changedBy: a.id, changedByName: a.name, changedAt: h.at };
     });
 
+  /* Unassign a handful of live accounts so Bulk Allocation → Unassigned is demonstrable */
+  loans
+    .filter((l) => (l.status === 'Active' || l.status === 'In Litigation') && l.dpd > 0 && l.rmId)
+    .sort((a, b) => b.outstanding - a.outstanding)
+    .filter((_, i) => i % 3 === 0)
+    .slice(0, 8)
+    .forEach((l) => {
+      l.rmId = '';
+    });
+
   return {
     dpd_history,
     early_warnings,

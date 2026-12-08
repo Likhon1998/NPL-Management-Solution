@@ -15,7 +15,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { useConfirm } from '../../hooks/useConfirm';
 import { createRecord, removeRecord, updateRecord } from '../../services/repository';
-import { formatBDT, formatDate, formatDateTime, formatNumber, formatPercent } from '../../utils/format';
+import { displayEID, formatBDT, formatDate, formatDateTime, formatNumber, formatPercent } from '../../utils/format';
 import { COLLECTION_META } from '../../data/collections';
 import { MODULES } from '../../data/modules';
 import { getBank } from '../../theme/bankTheme';
@@ -345,7 +345,7 @@ export function CrudView<K extends CollectionName>(props: CrudViewProps<K>) {
                 <DetailGrid
                   items={detailFields.map((f) => {
                     const raw = (detailRow as unknown as Record<string, unknown>)[f.name];
-                    const shown = f.name === 'employeeId' && typeof raw === 'string' && getBank() === 'nrb' ? raw.replace(/^NCC-/, 'NRB-') : raw;
+                    const shown = f.name === 'employeeId' && typeof raw === 'string' ? displayEID(raw, getBank()) : raw;
                     return {
                       label: f.label,
                       value: formatFieldValue(f, shown, detailRow as unknown as Record<string, unknown>),

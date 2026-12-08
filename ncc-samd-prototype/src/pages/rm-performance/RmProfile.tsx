@@ -6,7 +6,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { KV, LoanCell, Meter, MiniTable, SubTabs, toneForPct, useRmData } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { computeRmMetrics, isLiveLoan, isOpenPtp, isOpenTask, resolveWindow } from '../../services/rmEngine';
-import { formatBDT, formatDate, formatDateTime, formatPercent, todayISO } from '../../utils/format';
+import { displayEID, formatBDT, formatDate, formatDateTime, formatPercent, todayISO } from '../../utils/format';
 import { getBank } from '../../theme/bankTheme';
 
 type Part = 'portfolio' | 'activity' | 'incentive' | 'allocation';
@@ -33,7 +33,7 @@ export function RmProfileDrawer({ rmId, from = '', to = '', onClose }: { rmId: s
       width="xl"
       onClose={onClose}
       title={rm.name}
-      subtitle={`${getBank() === 'nrb' ? rm.employeeId.replace(/^NCC-/, 'NRB-') : rm.employeeId} · ${rm.designation} · ${refs.branchName(rm.branchId)} · ${refs.regionName(rm.regionId)}`}
+      subtitle={`${displayEID(rm.employeeId, getBank())} · ${rm.designation} · ${refs.branchName(rm.branchId)} · ${refs.regionName(rm.regionId)}`}
       headerExtra={<div className="flex items-center gap-2"><StatusBadge status={rm.status} /><span className="text-[11px] text-slate-500">Performance score <b className="text-navy-800">{m.score}</b>/100 · {formatDate(win.from)} – {formatDate(win.to)}</span></div>}
       footer={
         <>

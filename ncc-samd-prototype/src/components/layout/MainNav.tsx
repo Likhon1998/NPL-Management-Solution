@@ -1,31 +1,49 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { BarChart3, ChevronDown, ChevronsLeft, ChevronsRight, Landmark, LayoutDashboard, Scale, Settings2, ShieldCheck, X, type LucideIcon } from 'lucide-react';
-import { MODULES, type ModuleDef } from '../../data/modules';
+import {
+  BarChart3,
+  BellRing,
+  Building2,
+  ChevronDown,
+  ChevronsLeft,
+  ChevronsRight,
+  FileMinus,
+  Landmark,
+  LayoutDashboard,
+  PhoneCall,
+  RefreshCw,
+  Scale,
+  TrendingUp,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+import { MODULES, SIDEBAR_GROUPS, type ModuleGroup } from '../../data/modules';
 import { useAuth } from '../../hooks/useAuth';
 import { cn } from '../../utils/cn';
 import { BrandLogo } from './BrandLogo';
 
-const GROUPS: ModuleDef['group'][] = ['Core Recovery', 'Legal & Assets', 'Intelligence', 'Configuration', 'Governance'];
-
-const GROUP_META: Record<ModuleDef['group'], { icon: LucideIcon }> = {
-  'Core Recovery': { icon: Landmark },
-  'Legal & Assets': { icon: Scale },
-  Intelligence: { icon: BarChart3 },
-  Configuration: { icon: Settings2 },
-  Governance: { icon: ShieldCheck },
+const GROUP_META: Record<ModuleGroup, { icon: LucideIcon }> = {
+  'Loan Management': { icon: Landmark },
+  'Follow-up': { icon: BellRing },
+  Rescheduling: { icon: RefreshCw },
+  'Write-off': { icon: FileMinus },
+  'MIS and Reporting': { icon: BarChart3 },
+  'Customer Security': { icon: Building2 },
+  'Legal Module': { icon: Scale },
+  'RM Performance': { icon: TrendingUp },
+  PTP: { icon: PhoneCall },
 };
 
 function useNavGroups() {
   const { can } = useAuth();
-  return GROUPS.map((g) => ({
+  return SIDEBAR_GROUPS.map((g) => ({
     group: g,
-    items: MODULES.filter((m) => m.group === g && can(m.key, 'view')),
+    items: MODULES.filter((m) => m.group === g && m.nav !== false && can(m.key, 'view')),
   })).filter((g) => g.items.length > 0);
 }
 
 function groupIsActive(group: string, pathname: string) {
-  return MODULES.some((m) => m.group === group && (pathname === m.path || pathname.startsWith(`${m.path}/`)));
+  return MODULES.some((m) => m.group === group && m.nav !== false && (pathname === m.path || pathname.startsWith(`${m.path}/`)));
 }
 
 function SidebarLinks({
@@ -68,7 +86,7 @@ function SidebarLinks({
         className={({ isActive }) => cn('ncc-side-link', isActive && 'is-active')}
       >
         <span className="ncc-side-icon">
-          <LayoutDashboard size={15} />
+          <LayoutDashboard size={13} />
         </span>
         <span className="ncc-side-label min-w-0 flex-1 truncate">Dashboard</span>
       </NavLink>
@@ -77,42 +95,66 @@ function SidebarLinks({
         const expanded = !collapsed && open === group;
         const active = activeGroup === group;
         const Icon = GROUP_META[group].icon;
+        const only = items.length === 1 ? items[0] : null;
         return (
           <div key={group}>
-            <button
-              type="button"
-              className={cn('ncc-side-group', active && 'is-active', expanded && 'is-open')}
-              aria-expanded={collapsed ? undefined : expanded}
-              aria-controls={collapsed ? undefined : `side-group-${group}`}
-              aria-label={collapsed ? group : undefined}
-              title={collapsed ? group : undefined}
-              onClick={() => toggle(group)}
-            >
-              <span className="ncc-side-icon">
-                <Icon size={14} />
-              </span>
-              <span className="ncc-side-label min-w-0 flex-1 truncate text-left">{group}</span>
-              {active && !expanded && <span className="ncc-side-label h-1.5 w-1.5 shrink-0 rounded-full bg-[#ce1f25] ring-2 ring-white/80" aria-label="Current section" />}
-              <ChevronDown size={14} className={cn('ncc-side-label shrink-0 text-white/70 transition-transform duration-200', expanded && 'rotate-180')} />
-              {active && <span className="ncc-rail-dot" aria-hidden="true" />}
-            </button>
-            <div id={`side-group-${group}`} className={cn('ncc-side-panel', expanded && 'is-open')} inert={!expanded}>
-              <div>
-                <ul className="ncc-dropdown ncc-side-list">
-                  {items.map((m) => {
-                    const ItemIcon = m.icon;
-                    return (
-                      <li key={m.key}>
-                        <NavLink to={m.path} onClick={onNavigate} title={m.shortTitle} aria-label={m.shortTitle} className={({ isActive }) => cn('ncc-dropdown-item', isActive && 'is-active')}>
-                          <ItemIcon size={14} className="ncc-side-child-icon shrink-0" />
-                          <span className="min-w-0 flex-1 truncate">{m.shortTitle}</span>
-                        </NavLink>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            </div>
+            {only ? (
+              <NavLink
+                to={only.path}
+                onClick={() => {
+                  setOpen(group);
+                  if (collapsed) onRequestExpand?.();
+                  onNavigate?.();
+                }}
+                title={group}
+                aria-label={group}
+                className={({ isActive }) => cn('ncc-side-group', (isActive || active) && 'is-active', expanded && 'is-open')}
+              >
+                <span className="ncc-side-icon">
+                  <Icon size={12} />
+                </span>
+                <span className="ncc-side-label min-w-0 flex-1 truncate text-left">{group}</span>
+                {active && !expanded && <span className="ncc-side-label h-1.5 w-1.5 shrink-0 rounded-full bg-[#ce1f25] ring-2 ring-white/80" aria-label="Current section" />}
+                {active && <span className="ncc-rail-dot" aria-hidden="true" />}
+              </NavLink>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className={cn('ncc-side-group', active && 'is-active', expanded && 'is-open')}
+                  aria-expanded={collapsed ? undefined : expanded}
+                  aria-controls={collapsed ? undefined : `side-group-${group}`}
+                  aria-label={group}
+                  title={group}
+                  onClick={() => toggle(group)}
+                >
+                  <span className="ncc-side-icon">
+                    <Icon size={12} />
+                  </span>
+                  <span className="ncc-side-label min-w-0 flex-1 truncate text-left">{group}</span>
+                  {active && !expanded && <span className="ncc-side-label h-1.5 w-1.5 shrink-0 rounded-full bg-[#ce1f25] ring-2 ring-white/80" aria-label="Current section" />}
+                  <ChevronDown size={12} className={cn('ncc-side-label shrink-0 text-white/70 transition-transform duration-200', expanded && 'rotate-180')} />
+                  {active && <span className="ncc-rail-dot" aria-hidden="true" />}
+                </button>
+                <div id={`side-group-${group}`} className={cn('ncc-side-panel', expanded && 'is-open')} inert={!expanded}>
+                  <div>
+                    <ul className="ncc-dropdown ncc-side-list">
+                      {items.map((m) => {
+                        const ItemIcon = m.icon;
+                        return (
+                          <li key={m.key}>
+                            <NavLink to={m.path} onClick={onNavigate} title={m.shortTitle} aria-label={m.shortTitle} className={({ isActive }) => cn('ncc-dropdown-item', isActive && 'is-active')}>
+                              <ItemIcon size={12} className="ncc-side-child-icon shrink-0" />
+                              <span className="min-w-0 flex-1 truncate">{m.shortTitle}</span>
+                            </NavLink>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         );
       })}
@@ -133,14 +175,14 @@ function SidebarFrame({ onClose, showLogo, children }: { onClose?: () => void; s
           )}
         </div>
       ) : (
-        <div className="shrink-0 whitespace-nowrap px-4 pb-1 pt-4">
-          <p className="ncc-side-kicker ncc-side-label text-[10px] font-bold uppercase tracking-[0.16em]">Modules</p>
-          <span className="ncc-accent-bar ncc-side-label mt-2 block" />
+        <div className="shrink-0 whitespace-nowrap px-3 pb-0.5 pt-3">
+          <p className="ncc-side-kicker ncc-side-label text-[9px] font-bold uppercase tracking-[0.14em]">Modules</p>
+          <span className="ncc-accent-bar ncc-side-label mt-1.5 block h-0.5 w-6" />
         </div>
       )}
-      <div className="ncc-sidebar-scroll min-h-0 flex-1 overflow-y-auto px-2.5 pb-4 pt-2">{children}</div>
-      <div className="ncc-side-foot shrink-0 overflow-hidden whitespace-nowrap px-4 py-2.5">
-        <p className="text-[10.5px] font-semibold text-[#eeeeee]">Recovery</p>
+      <div className="ncc-sidebar-scroll min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-1.5 pb-2 pt-1">{children}</div>
+      <div className="ncc-side-foot shrink-0 overflow-hidden whitespace-nowrap px-3 py-1.5">
+        <p className="text-[9.5px] font-semibold text-[#eeeeee]">Recovery</p>
       </div>
     </div>
   );
@@ -182,7 +224,7 @@ export function MainNav({ collapsed = false, onToggleCollapsed, mobileOpen, onMo
       {mobileOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden">
           <button type="button" className="absolute inset-0 bg-navy-950/50" aria-label="Close navigation" onClick={() => onMobileOpenChange(false)} />
-          <aside className="ncc-sidebar relative h-full w-[min(300px,88vw)] shadow-2xl">
+          <aside className="ncc-sidebar relative h-full w-[min(268px,90vw)] shadow-2xl">
             <SidebarFrame showLogo onClose={() => onMobileOpenChange(false)}>
               <SidebarLinks onNavigate={() => onMobileOpenChange(false)} />
             </SidebarFrame>

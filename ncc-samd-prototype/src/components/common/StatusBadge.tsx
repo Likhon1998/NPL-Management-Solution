@@ -73,5 +73,12 @@ export function toneFor(status: string): Tone {
 export function StatusBadge({ status, className }: { status: string | boolean | undefined; className?: string }) {
   const label = typeof status === 'boolean' ? (status ? 'Yes' : 'No') : status || '—';
   const tone: Tone = typeof status === 'boolean' ? (status ? 'green' : 'gray') : toneFor(String(status));
-  return <span className={cn('inline-flex items-center whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', TONES[tone], className)}>{label}</span>;
+  return (
+    <span
+      className={cn('inline-flex max-w-full items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold leading-tight ring-1 ring-inset', TONES[tone], className)}
+      title={label}
+    >
+      <span className="truncate">{label}</span>
+    </span>
+  );
 }

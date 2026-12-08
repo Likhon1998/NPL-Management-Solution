@@ -72,12 +72,22 @@ async function downscale(file: File): Promise<string | undefined> {
  * Turn a chosen file into an attachment draft. `accept` is a list of allowed kinds (e.g. ['image', 'video']).
  * Throws an Error with a user-readable message when the file type or size is not acceptable.
  */
-export async function readFileAsDraft(file: File, accept: Attachment['kind'][]): Promise<AttachmentDraft> {
-  const mime = file.type || 'application/octet-stream';
+export function isPdfFile(file: { name?: string; type?: string; fileName?: string; mimeType?: string }): boolean {
+  const name = (file.fileName ?? file.name ?? '').toLowerCase();
+  const mime = (file.mimeType ?? file.type ?? '').toLowerCase();
+  return mime === 'application/pdf' || name.endsWith('.pdf');
+}
+
+export async function readFileAsDraft(file: File, accept: Attachment['kind'][], opts?: { pdfOnly?: boolean }): Promise<AttachmentDraft> {
+  const mime = file.type || (file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream');
   const kind = kindOf(mime);
-  if (!accept.includes(kind)) throw new Error(`"${file.name}" is not a supported file type. Allowed: ${accept.join(' / ')}.`);
+  if (opts?.pdfOnly) {
+    if (!isPdfFile(file) && mime !== 'application/pdf') throw new Error(`"${file.name}" must be a PDF file.`);
+  } else if (!accept.includes(kind)) {
+    throw new Error(`"${file.name}" is not a supported file type. Allowed: ${accept.join(' / ')}.`);
+  }
   if (file.size > MAX_ACCEPTED_MB * 1024 * 1024) throw new Error(`"${file.name}" is larger than ${MAX_ACCEPTED_MB} MB.`);
-  const base = { fileName: file.name, mimeType: mime, sizeKb: Math.max(1, Math.round(file.size / 1024)), kind };
+  const base = { fileName: file.name, mimeType: mime === 'application/octet-stream' && file.name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : mime, sizeKb: Math.max(1, Math.round(file.size / 1024)), kind: opts?.pdfOnly ? 'other' as const : kind };
 
   if (kind === 'image') {
     try {

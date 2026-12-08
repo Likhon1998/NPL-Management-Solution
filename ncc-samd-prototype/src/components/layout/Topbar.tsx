@@ -32,6 +32,7 @@ import { recomputeAllLoans } from '../../services/loanService';
 import { createAuditLog } from '../../services/repository';
 import { downloadJson } from '../../utils/export';
 import { useBank } from '../../theme/bankTheme';
+import { displayEID } from '../../utils/format';
 
 interface TopbarProps {
   onOpenNotifications: () => void;
@@ -276,9 +277,9 @@ export function Topbar({ onOpenNotifications, onOpenMobileNav, wideLayout, onTog
                 <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy-700 text-[11px] font-bold text-white">
                   {(user?.name ?? 'U').split(' ').filter((w) => /^[A-Za-z]/.test(w)).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}
                 </span>
-                <span className="ncc-user-meta min-w-0 max-w-[7.5rem] text-left leading-tight">
+                <span className="ncc-user-meta min-w-0 max-w-[9rem] text-left leading-tight">
                   <span className="block truncate text-[12px] font-bold text-navy-700">{user?.name}</span>
-                  <span className="block truncate text-[10px] text-slate-500">{role?.name}</span>
+                  <span className="block truncate text-[10px] text-slate-500">{user?.employeeId ? displayEID(user.employeeId, bank.id) : role?.name}</span>
                 </span>
                 <ChevronDown size={14} className="ncc-user-meta shrink-0 text-slate-400" />
               </button>

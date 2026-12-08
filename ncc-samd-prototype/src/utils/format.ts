@@ -136,3 +136,27 @@ export function calcEmi(principal: number, annualRatePct: number, months: number
 export function titleCase(s: string): string {
   return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
+
+/** Raw employee / account id number (no EID: prefix). */
+export function employeeIdNumber(id?: string | null): string {
+  return String(id ?? '')
+    .trim()
+    .replace(/^EID:\s*/i, '');
+}
+
+/**
+ * Account / employee identity display: `EID: <id no>`.
+ * Pass the raw id (e.g. NCC-1001); the EID: prefix is added here.
+ */
+export function formatEID(id?: string | null): string {
+  const no = employeeIdNumber(id);
+  return no ? `EID: ${no}` : '—';
+}
+
+/** Bank-aware EID label (NCC- → NRB- when bank is nrb). */
+export function displayEID(id?: string | null, bank: 'ncc' | 'nrb' = 'ncc'): string {
+  let no = employeeIdNumber(id);
+  if (!no) return '—';
+  if (bank === 'nrb') no = no.replace(/^NCC-/, 'NRB-');
+  return formatEID(no);
+}

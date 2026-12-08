@@ -44,11 +44,15 @@ function Breadcrumbs({ sectionSlotRef }: { sectionSlotRef: (el: HTMLDivElement |
         </Link>
         <ChevronRight size={13} className="shrink-0 text-slate-300" />
         {mod ? (
-          <>
-            <span className="truncate">{mod.group}</span>
-            <ChevronRight size={13} className="shrink-0 text-slate-300" />
+          mod.nav === false ? (
             <span className="truncate font-bold text-navy-700">{mod.shortTitle}</span>
-          </>
+          ) : (
+            <>
+              <span className="truncate">{mod.group}</span>
+              <ChevronRight size={13} className="shrink-0 text-slate-300" />
+              <span className="truncate font-bold text-navy-700">{mod.shortTitle}</span>
+            </>
+          )
         ) : (
           <span className="font-bold text-navy-700">Executive Dashboard</span>
         )}

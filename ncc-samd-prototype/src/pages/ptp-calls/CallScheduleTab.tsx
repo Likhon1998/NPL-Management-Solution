@@ -37,13 +37,13 @@ export function CallScheduleTab() {
   const timing = (s: CallSchedule) => (s.status !== 'Scheduled' ? undefined : late(s) ? 'late' : dayOf(s) === today ? 'today' : dayOf(s) <= addDays(today, 7) ? 'week' : 'later');
 
   const columns: Column<CallSchedule>[] = [
-    { key: 'when', header: 'Scheduled for', accessor: (s) => s.scheduledFor, render: (s) => <div><div className={cn('font-medium', late(s) ? 'text-red-600' : 'text-slate-800')}>{formatDateTime(s.scheduledFor)}</div>{late(s) && <div className="text-[10px] font-semibold uppercase text-red-600">Overdue – call not made</div>}{dayOf(s) === today && s.status === 'Scheduled' && !late(s) && <div className="text-[10px] font-semibold uppercase text-amber-700">Today</div>}</div> },
-    { key: 'loan', header: 'Loan / borrower', accessor: (s) => refs.loanLabel(s.loanId), render: (s) => <LoanCell loanId={s.loanId} /> },
-    { key: 'rm', header: 'Recovery Manager', accessor: (s) => refs.rmName(s.rmId) },
-    { key: 'purpose', header: 'Purpose' },
-    { key: 'priority', header: 'Priority', accessor: (s) => PRIORITY_RANK[s.priority], render: (s) => <StatusBadge status={s.priority} /> },
-    { key: 'dpd', header: 'DPD', align: 'right', accessor: (s) => refs.loans.get(s.loanId)?.dpd ?? 0 },
-    { key: 'status', header: 'Status', render: (s) => <StatusBadge status={s.status} /> },
+    { key: 'when', header: 'Scheduled for', width: '16%', accessor: (s) => s.scheduledFor, render: (s) => <div><div className={cn('text-[11px] font-medium', late(s) ? 'text-red-600' : 'text-slate-800')}>{formatDateTime(s.scheduledFor)}</div>{late(s) && <div className="text-[10px] font-semibold uppercase text-red-600">Overdue</div>}{dayOf(s) === today && s.status === 'Scheduled' && !late(s) && <div className="text-[10px] font-semibold uppercase text-amber-700">Today</div>}</div> },
+    { key: 'loan', header: 'Loan / borrower', width: '16%', accessor: (s) => refs.loanLabel(s.loanId), render: (s) => <LoanCell loanId={s.loanId} /> },
+    { key: 'rm', header: 'RM', width: '12%', accessor: (s) => refs.rmName(s.rmId), render: (s) => <span className="line-clamp-2 text-[11px]">{refs.rmName(s.rmId)}</span> },
+    { key: 'purpose', header: 'Purpose', width: '14%', render: (s) => <span className="line-clamp-2 text-[11px]">{s.purpose}</span> },
+    { key: 'priority', header: 'Priority', width: '9%', accessor: (s) => PRIORITY_RANK[s.priority], render: (s) => <StatusBadge status={s.priority} /> },
+    { key: 'dpd', header: 'DPD', width: '6%', align: 'right', accessor: (s) => refs.loans.get(s.loanId)?.dpd ?? 0 },
+    { key: 'status', header: 'Status', width: '12%', render: (s) => <StatusBadge status={s.status} /> },
   ];
   const filters: FilterDef<CallSchedule>[] = [
     { key: 'status', label: 'Status', options: toOptions(STATUSES), accessor: (s) => s.status },
@@ -80,13 +80,24 @@ export function CallScheduleTab() {
         searchPlaceholder="Search account, borrower, RM…"
         searchText={(s) => `${refs.loanLabel(s.loanId)} ${refs.rmName(s.rmId)} ${s.purpose}`}
         defaultSort={{ key: 'when', dir: 'asc' }}
+        actionsWidth="5.5rem"
         toolbar={<button className="btn btn-primary btn-sm" onClick={() => setForm(true)}><Plus size={14} /> Schedule call</button>}
         actions={(s) => (
-          <div className="flex items-center justify-end gap-1">
-            {s.status === 'Scheduled' && <button className="btn btn-ghost btn-sm" onClick={(e) => { e.stopPropagation(); setRecord(s); }}><PhoneCall size={14} /> Record call</button>}
+          <>
+            {s.status === 'Scheduled' && (
+              <button
+                type="button"
+                className="btn-icon text-navy-800 hover:bg-navy-100"
+                title="Record call"
+                aria-label="Record call"
+                onClick={(e) => { e.stopPropagation(); setRecord(s); }}
+              >
+                <PhoneCall size={15} />
+              </button>
+            )}
             {(s.status === 'Scheduled' || s.status === 'Missed') && (
               <PopoverMenu
-                trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label="Call actions" onClick={(e) => { e.stopPropagation(); toggle(); }}><MoreVertical size={16} /></button>}
+                trigger={({ toggle, ref }) => <button ref={ref} type="button" className="btn-icon" aria-label="Call actions" title="More actions" onClick={(e) => { e.stopPropagation(); toggle(); }}><MoreVertical size={15} /></button>}
                 items={[
                   { label: 'Record call outcome', hidden: s.status !== 'Scheduled', onClick: () => setRecord(s) },
                   { label: 'Reschedule', onClick: () => setResched(s) },
@@ -95,7 +106,7 @@ export function CallScheduleTab() {
                 ]}
               />
             )}
-          </div>
+          </>
         )}
         emptyMessage="No scheduled calls match. Use “Schedule call” to plan one."
       />

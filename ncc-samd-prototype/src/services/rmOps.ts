@@ -36,6 +36,7 @@ import type { AttachmentDraft } from '../utils/files';
 import { createAuditLog, createRecord, pushNotification, removeRecord, updateRecord } from './repository';
 import { getAll, getItem, getLastWriteError } from './storage';
 import { getActor } from './session';
+import { assertModulePermission } from './auth';
 import { applyRecoveryEffect, updateLoanAndRefreshRelatedData } from './loanService';
 import { getParamNumber, isLiveLoan } from './derived';
 import {
@@ -113,7 +114,24 @@ const append = (existing: string, extra?: string) => (extra?.trim() ? (existing 
 export const ATTACHMENT_BUDGET_CHARS = 1_300_000;
 
 function attachmentModule(ownerType: Attachment['ownerType']): string {
-  return ownerType === 'call' ? MODULE_PTP : ownerType === 'document' ? 'Information Management & Documentation' : MODULE_RM;
+  if (ownerType === 'call' || ownerType === 'ptp') return MODULE_PTP;
+  if (ownerType === 'document') return 'Information Management & Documentation';
+  return MODULE_RM;
+}
+
+/** Attach a PDF visit report to a PTP (stored in this browser only). */
+export function uploadPtpVisitReport(ptpId: string, draft: AttachmentDraft, note?: string): Attachment {
+  assertModulePermission('ptp-calls', 'create', 'upload visit report');
+  const ptp = getItem('ptps', ptpId);
+  if (!ptp) throw new Error('Promise-to-pay record was not found.');
+  const isPdf = draft.mimeType === 'application/pdf' || draft.fileName.toLowerCase().endsWith('.pdf');
+  if (!isPdf) throw new Error('Visit reports must be PDF files.');
+  return saveAttachment('ptp', ptpId, {
+    ...draft,
+    kind: 'other',
+    mimeType: 'application/pdf',
+    note: note?.trim() || draft.note || 'Visit report (PDF)',
+  });
 }
 
 export function attachmentBudgetUsed(): number {
@@ -194,10 +212,10 @@ export function allocateLoans(loanIds: string[], toRmId: string, opts: AllocateO
     if (!loan) { result.skipped.push({ loanId, why: 'Loan not found' }); continue; }
     if (!isLiveLoan(loan)) { result.skipped.push({ loanId, why: `Loan is ${loan.status}` }); continue; }
     if (loan.rmId === toRmId) { result.skipped.push({ loanId, why: 'Already assigned to this RM' }); continue; }
-    const from = loan.rmId;
-    const fromName = getItem('rms', from)?.name ?? from;
-    updateLoanAndRefreshRelatedData(loanId, { rmId: toRmId }, { action: 'RM_ALLOCATED', description: `Loan ${loan.accountNo} reassigned from ${fromName} to ${to.name}` });
-    const moved = opts.moveOpenItems ? moveOpenItems(loanId, from, toRmId) : 0;
+    const from = loan.rmId || '';
+    const fromName = from ? (getItem('rms', from)?.name ?? from) : 'unassigned';
+    updateLoanAndRefreshRelatedData(loanId, { rmId: toRmId }, { action: 'RM_ALLOCATED', description: `Loan ${loan.accountNo} allocated from ${fromName} to ${to.name}` });
+    const moved = opts.moveOpenItems && from ? moveOpenItems(loanId, from, toRmId) : 0;
     const sc = opts.scores?.get(loanId);
     createRecord(
       'allocations',

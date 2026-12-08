@@ -8,11 +8,13 @@ import type { FieldDef } from '../../components/forms/types';
 import { DetailGrid } from '../../components/modals/DetailDrawer';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { changePassword } from '../../services/auth';
-import { formatDateTime } from '../../utils/format';
+import { displayEID, formatDateTime } from '../../utils/format';
 import { getParamNumber } from '../../services/derived';
+import { useBank } from '../../theme/bankTheme';
 
 export function ProfileTab() {
   const { user, role } = useAuth();
+  const bank = useBank();
   const refs = useRefs();
   const toast = useToast();
   const sessions = useCollection('sessions');
@@ -35,6 +37,7 @@ export function ProfileTab() {
         <DetailGrid
           items={[
             { label: 'Name', value: user.name },
+            { label: 'Account ID', value: displayEID(user.employeeId, bank.id) },
             { label: 'Username', value: user.username },
             { label: 'Role', value: role?.name },
             { label: 'Designation', value: user.designation },

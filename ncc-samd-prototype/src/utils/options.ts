@@ -1,5 +1,6 @@
 import type { Option } from '../types';
 import { getAll } from '../services/storage';
+import { formatEID } from './format';
 
 /* Live option builders for relational selects. Called at render time so they always reflect current LocalStorage data. */
 
@@ -14,7 +15,7 @@ export function loanOptions(filter?: (l: ReturnType<typeof getAll<'loans'>>[numb
 
 export const customerOptions = (): Option[] => getAll('customers').map((c) => ({ value: c.id, label: `${c.name} (${c.businessName})` }));
 export const branchOptions = (): Option[] => getAll('branches').map((b) => ({ value: b.id, label: `${b.name} (${b.code})` }));
-export const rmOptions = (): Option[] => getAll('rms').map((r) => ({ value: r.id, label: `${r.name} (${r.employeeId})` }));
+export const rmOptions = (): Option[] => getAll('rms').map((r) => ({ value: r.id, label: `${r.name} (${formatEID(r.employeeId)})` }));
 export const regionOptions = (): Option[] => getAll('regions').map((r) => ({ value: r.id, label: r.name }));
 export const lawyerOptions = (): Option[] => getAll('panel_lawyers').map((l) => ({ value: l.id, label: `${l.name} – ${l.chamber}` }));
 /** Users holding one of the given role names (e.g. supervisors, legal officers). */

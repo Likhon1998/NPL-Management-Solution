@@ -7,7 +7,7 @@ import { BarChartCard, DonutChartCard, currencyFmt } from '../../components/char
 import { KpiGrid, Meter, RmFilterBar, toneForPct, useRmData } from '../../components/rm/ui';
 import { computeRmDashboard, EMPTY_RM_FILTERS, type RmFilters, type RmMetrics } from '../../services/rmEngine';
 import type { RecoveryManager } from '../../types';
-import { formatBDT, formatBDTCompact, formatDate, formatNumber, formatPercent, todayISO } from '../../utils/format';
+import { formatBDT, formatBDTCompact, formatDate, formatEID, formatNumber, formatPercent, todayISO } from '../../utils/format';
 import { useRefs } from '../../hooks/useData';
 import { RmProfileDrawer } from './RmProfile';
 import { useNavigate } from 'react-router-dom';
@@ -26,7 +26,7 @@ export function RmDashboardTab() {
   const rows: Row[] = dash.rows.map((r) => ({ ...r, id: r.rm.id }));
 
   const columns: Column<Row>[] = [
-    { key: 'rm', header: 'Recovery Manager', accessor: (r) => r.rm.name, render: (r) => <div><div className="font-medium text-navy-800">{r.rm.name}</div><div className="text-[11px] text-slate-500">{r.rm.employeeId} · {refs.branchName(r.rm.branchId)}</div></div> },
+    { key: 'rm', header: 'Recovery Manager', accessor: (r) => r.rm.name, render: (r) => <div><div className="font-medium text-navy-800">{r.rm.name}</div><div className="text-[11px] text-slate-500">{formatEID(r.rm.employeeId)} · {refs.branchName(r.rm.branchId)}</div></div> },
     { key: 'assigned', header: 'Loans', align: 'right', accessor: (r) => r.assignedLoans },
     { key: 'outstanding', header: 'Outstanding', align: 'right', accessor: (r) => r.outstanding, render: (r) => formatBDTCompact(r.outstanding) },
     { key: 'overdue', header: 'Overdue', align: 'right', accessor: (r) => r.overdue, render: (r) => formatBDTCompact(r.overdue) },
@@ -86,7 +86,7 @@ export function RmDashboardTab() {
         columns={columns}
         exportName="rm_scorecard"
         searchPlaceholder="Search Recovery Manager…"
-        searchText={(r) => `${r.rm.name} ${r.rm.employeeId}`}
+        searchText={(r) => `${r.rm.name} ${formatEID(r.rm.employeeId)}`}
         onRowClick={(r) => setOpen(r.rm.id)}
         defaultSort={{ key: 'score', dir: 'desc' }}
         header={<div className="flex flex-wrap items-center gap-2 px-4 pt-3"><h3 className="section-title">Recovery Manager scorecard</h3><StatusBadge status="Active" /><span className="text-[11px] text-slate-500">Click a row for the full RM profile. Score = 50% recovery % + 20% PTP kept ratio + 15% visit adherence + 15% contact ratio.</span></div>}
