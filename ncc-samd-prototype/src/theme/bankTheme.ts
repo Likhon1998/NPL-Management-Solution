@@ -15,6 +15,7 @@ export interface BankProfile {
   logoAlt: string;
   logoWidth: number;
   logoHeight: number;
+  tagline: string;
   division: string;
   system: string;
   blurb: string;
@@ -36,6 +37,7 @@ export const BANKS: Record<BankId, BankProfile> = {
     logoAlt: 'NCC Bank – with you always',
     logoWidth: 257,
     logoHeight: 76,
+    tagline: 'With You Always',
     division: 'Special Asset Management Division',
     system: 'Loan Recovery & Special Asset Management System',
     blurb:
@@ -56,6 +58,7 @@ export const BANKS: Record<BankId, BankProfile> = {
     logoAlt: 'NRB Bank – Not Just Another Bank',
     logoWidth: 298,
     logoHeight: 60,
+    tagline: 'Not Just Another Bank',
     division: 'Special Asset Management Division',
     system: 'Loan Recovery & Special Asset Management System',
     blurb:
