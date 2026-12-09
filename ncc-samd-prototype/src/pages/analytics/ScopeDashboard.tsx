@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Coins, Gauge, Gavel, Landmark, Percent, Scale, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { BarChartCard, DonutChartCard, LineChartCard, currencyFmt } from '../../components/charts/Charts';
@@ -62,9 +63,29 @@ export function ScopeDashboard({ scope }: { scope: Scope }) {
     { key: 'openCases', header: 'Open cases', align: 'right' },
   ];
   const selector = scope === 'region'
-    ? <select aria-label="Select region" className="input w-auto py-1.5 text-sm font-medium" value={filters.regionId} onChange={(e) => setFilters({ ...filters, regionId: e.target.value, branchId: '', rmId: '' })}>{regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
+    ? (
+        <SearchableSelect
+          aria-label="Select region"
+          className="w-auto py-1.5 text-sm font-medium"
+          allowEmpty={false}
+          value={filters.regionId}
+          onChange={(regionId) => setFilters({ ...filters, regionId, branchId: '', rmId: '' })}
+          options={regions.map((r) => ({ value: r.id, label: r.name }))}
+          placeholder="Select region…"
+        />
+      )
     : scope === 'branch'
-      ? <select aria-label="Select branch" className="input w-auto max-w-[260px] py-1.5 text-sm font-medium" value={filters.branchId} onChange={(e) => setFilters({ ...filters, branchId: e.target.value, rmId: '' })}>{branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select>
+      ? (
+          <SearchableSelect
+            aria-label="Select branch"
+            className="w-auto max-w-[260px] py-1.5 text-sm font-medium"
+            allowEmpty={false}
+            value={filters.branchId}
+            onChange={(branchId) => setFilters({ ...filters, branchId, rmId: '' })}
+            options={branches.map((b) => ({ value: b.id, label: b.name }))}
+            placeholder="Select branch…"
+          />
+        )
       : null;
   const filtered = hasLoanFilters({ ...filters, regionId: '', branchId: '', rmId: '' });
 

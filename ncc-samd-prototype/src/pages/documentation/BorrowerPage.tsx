@@ -344,7 +344,21 @@ export function BorrowerPage() {
         title={customer.name}
         icon={Building2}
         badge={customer.cif}
-        description={`${customer.borrowerType}${customer.retailType ? ` · ${customer.retailType}` : ''} · ${customer.businessName} · ${refs.branchName(customer.branchId)}`}
+        description={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-slate-700">{customer.borrowerType}</span>
+            {customer.retailType && (
+              <>
+                <span className="text-slate-300" aria-hidden>·</span>
+                <span>{customer.retailType}</span>
+              </>
+            )}
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>{customer.businessName}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>{refs.branchName(customer.branchId)}</span>
+          </div>
+        }
         actions={
           <div className="no-print flex flex-wrap gap-2">
             <button className="btn btn-secondary btn-sm" onClick={() => window.print()}><Printer size={14} /> Print</button>

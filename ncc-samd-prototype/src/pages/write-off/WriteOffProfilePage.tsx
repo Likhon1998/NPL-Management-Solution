@@ -76,9 +76,19 @@ export function WriteOffProfilePage() {
         <span className="font-medium text-slate-700">{w.id}</span>
       </div>
       <PageHeader
-        title={`Customer Write-Off Profile — ${customer?.name ?? loan.accountNo}`}
-        description={`${w.id} · A/C ${loan.accountNo} · CIF ${customer?.cif ?? '—'} · ${branch?.name ?? '—'}`}
-        badge={w.status}
+        title={customer?.name ?? loan.accountNo}
+        titleExtra={<StatusBadge status={w.status} />}
+        description={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-slate-700">{w.id}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>A/C {loan.accountNo}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>CIF {customer?.cif ?? '—'}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>{branch?.name ?? '—'}</span>
+          </div>
+        }
         actions={
           <div className="no-print flex flex-wrap gap-2">
             <button className="btn btn-secondary btn-sm" onClick={() => navigate('/write-off?tab=customers')}>

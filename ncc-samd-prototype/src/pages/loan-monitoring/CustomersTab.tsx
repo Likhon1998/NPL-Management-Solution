@@ -37,16 +37,16 @@ export function CustomersTab() {
   const loans = useVisibleLoans();
 
   const columns: Column<Customer>[] = [
-    { key: 'name', header: 'Borrower', render: (c) => <div><div className="font-medium text-slate-800">{c.name}</div><div className="text-[11px] text-slate-500">{c.businessName}</div></div>, accessor: (c) => `${c.name} ${c.businessName}` },
-    { key: 'cif', header: 'CIF' },
-    { key: 'borrowerType', header: 'Type', accessor: (c) => `${c.borrowerType}${c.retailType ? ` · ${c.retailType}` : ''}` },
-    { key: 'businessType', header: 'Business type' },
-    { key: 'district', header: 'District' },
-    { key: 'branch', header: 'Branch', accessor: (c) => refs.branchName(c.branchId) },
-    { key: 'phone', header: 'Mobile' },
-    { key: 'loans', header: 'Loans', align: 'right', accessor: (c) => loans.filter((l) => l.customerId === c.id).length },
-    { key: 'exposure', header: 'Total outstanding', align: 'right', accessor: (c) => loans.filter((l) => l.customerId === c.id).reduce((s, l) => s + l.outstanding, 0), render: (c) => formatBDT(loans.filter((l) => l.customerId === c.id).reduce((s, l) => s + l.outstanding, 0)) },
-    { key: 'riskGrade', header: 'Risk', render: (c) => <StatusBadge status={c.riskGrade} /> },
+    { key: 'name', header: 'Borrower', width: '11rem', render: (c) => <div className="min-w-0"><div className="truncate font-medium text-slate-800">{c.name}</div><div className="truncate text-[11px] text-slate-500">{c.businessName}</div></div>, accessor: (c) => `${c.name} ${c.businessName}` },
+    { key: 'cif', header: 'CIF', width: '5.5rem', render: (c) => <span className="truncate font-mono text-[11px]">{c.cif}</span> },
+    { key: 'borrowerType', header: 'Type', width: '6.5rem', accessor: (c) => `${c.borrowerType}${c.retailType ? ` · ${c.retailType}` : ''}`, render: (c) => <span className="truncate text-[11px]">{`${c.borrowerType}${c.retailType ? ` · ${c.retailType}` : ''}`}</span> },
+    { key: 'businessType', header: 'Business type', width: '8rem', render: (c) => <span className="truncate text-[11px]">{c.businessType}</span> },
+    { key: 'district', header: 'District', width: '7rem', render: (c) => <span className="truncate">{c.district}</span> },
+    { key: 'branch', header: 'Branch', width: '7.5rem', accessor: (c) => refs.branchName(c.branchId), render: (c) => <span className="truncate text-[11px]">{refs.branchName(c.branchId)}</span> },
+    { key: 'phone', header: 'Mobile', width: '7rem', render: (c) => <span className="truncate tabular-nums">{c.phone}</span> },
+    { key: 'loans', header: 'Loans', width: '4.25rem', align: 'right', accessor: (c) => loans.filter((l) => l.customerId === c.id).length },
+    { key: 'exposure', header: 'Outstanding', width: '7.5rem', align: 'right', accessor: (c) => loans.filter((l) => l.customerId === c.id).reduce((s, l) => s + l.outstanding, 0), render: (c) => formatBDT(loans.filter((l) => l.customerId === c.id).reduce((s, l) => s + l.outstanding, 0)) },
+    { key: 'riskGrade', header: 'Risk', width: '5.5rem', render: (c) => <StatusBadge status={c.riskGrade} /> },
   ];
 
   const filters: FilterDef<Customer>[] = [

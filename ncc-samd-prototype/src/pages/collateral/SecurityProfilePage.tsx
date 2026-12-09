@@ -69,9 +69,21 @@ export function SecurityProfilePage() {
         <span className="font-medium text-slate-700">{c.id}</span>
       </div>
       <PageHeader
-        title={`Security Profile — ${c.id} (${c.type})`}
-        description={`${c.description} · ${row.customerName} (CIF ${row.cif}) · A/C ${row.accountNo}`}
-        badge={c.status}
+        title={c.id}
+        titleExtra={<StatusBadge status={c.status} />}
+        description={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-slate-700">{c.type}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>{c.description}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>{row.customerName}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>CIF {row.cif}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>A/C {row.accountNo}</span>
+          </div>
+        }
         actions={
           <div className="no-print flex flex-wrap gap-2">
             <button className="btn btn-secondary btn-sm" onClick={() => navigate('/collateral?tab=list')}>

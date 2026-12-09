@@ -1,8 +1,9 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Banknote, CalendarCheck, ChevronRight, ClipboardList, Footprints, History, Pencil, PhoneCall, Plus, Printer, RefreshCw, Trash2, UserCheck } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Banknote, CalendarCheck, ChevronRight, ClipboardList, Footprints, History, MessageSquare, MoreHorizontal, Pencil, PhoneCall, Plus, Printer, RefreshCw, UserCheck } from 'lucide-react';
 import type { EarlyWarning, Loan } from '../../types';
 import { PageHeader } from '../../components/common/PageHeader';
+import { PopoverMenu } from '../../components/common/PopoverMenu';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { EmptyState } from '../../components/common/States';
 import { Tabs, useTabParam, type TabDef } from '../../components/common/Tabs';
@@ -12,20 +13,19 @@ import { FormModal } from '../../components/modals/FormModal';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { useCanAccessLoan } from '../../hooks/useDataScope';
 import { useToast } from '../../hooks/useToast';
-import { useConfirm } from '../../hooks/useConfirm';
 import { ageingBucket } from '../../utils/classification';
 import { formatBDT, formatDate, formatDateTime, formatNumber, timeAgo } from '../../utils/format';
 import { calculatePTPKeptRatio } from '../../services/business';
 import { getProvisionRate } from '../../services/derived';
-import { loanDeleteGuard, reclassify } from '../../services/loanOps';
+import { reclassify } from '../../services/loanOps';
 import { acknowledgeWarning } from '../../services/monitoringOps';
 import { allocateLoans } from '../../services/rmOps';
-import { removeRecord } from '../../services/repository';
 import { getItem } from '../../services/storage';
 import { cn } from '../../utils/cn';
 import { RecordRecoveryModal } from './RecordRecoveryModal';
 import { LoanFormModal } from './loanForm';
 import { DpdHistoryPanel } from './DpdHistoryPanel';
+import { SendSmsModal } from './SendSmsModal';
 import { RecordCallModal } from '../ptp-calls/CallModals';
 
 const TABS: TabDef[] = [
@@ -54,7 +54,10 @@ function Money({ label, value, op, strong, tone }: { label: string; value: numbe
 function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
     <section className="card p-4">
-      <div className="mb-3 flex items-center justify-between gap-2"><h3 className="section-title">{title}</h3>{action}</div>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <h3 className="section-title min-w-0">{title}</h3>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -76,9 +79,7 @@ function SimpleTable<T extends { id: string }>({ rows, cols, empty }: { rows: T[
 export function LoanDetailsPage() {
   const { loanId = '' } = useParams();
   const refs = useRefs();
-  const navigate = useNavigate();
   const toast = useToast();
-  const confirm = useConfirm();
   const allowed = useCanAccessLoan(loanId);
   const loan = allowed ? (refs.loans.get(loanId) ?? getItem('loans', loanId)) : undefined;
   const exists = Boolean(getItem('loans', loanId));
@@ -87,6 +88,7 @@ export function LoanDetailsPage() {
   const [formTarget, setFormTarget] = useState<Loan | null>(null);
   const [assignOpen, setAssignOpen] = useState(false);
   const [callOpen, setCallOpen] = useState(false);
+  const [smsOpen, setSmsOpen] = useState(false);
 
   const ptps = useCollection('ptps');
   const calls = useCollection('calls');
@@ -143,19 +145,6 @@ export function LoanDetailsPage() {
   const related = audits.filter((a) => a.entityId === loan.id || a.description.includes(loan.accountNo)).sort((a, b) => (a.timestamp < b.timestamp ? 1 : -1)).slice(0, 40);
   const counts: Record<string, number> = { collateral: d.collaterals.length, recoveries: d.recoveries.length, ptp: d.ptps.length + d.calls.length + d.visits.length, legal: d.cases.length + d.notices.length, documents: d.docs.length, settlement: d.settlements.length + d.writeOffs.length + d.restructurings.length };
   const tabs = TABS.map((t) => (counts[t.key] !== undefined ? { ...t, count: counts[t.key] } : t));
-
-  const remove = async () => {
-    const reason = loanDeleteGuard(loan.id);
-    if (reason) {
-      toast.warning('Cannot delete', reason);
-      return;
-    }
-    const ok = await confirm({ title: 'Delete loan account?', message: `"${loan.accountNo}" will be permanently removed from LocalStorage. This action is recorded in the audit log.`, confirmLabel: 'Delete', danger: true });
-    if (ok === null) return;
-    removeRecord('loans', loan.id);
-    toast.success('Loan deleted', loan.accountNo);
-    navigate('/loan-monitoring?tab=accounts');
-  };
 
   const recalc = () => {
     const before = loan.classification;
@@ -353,6 +342,7 @@ export function LoanDetailsPage() {
           <span className="text-xs font-semibold text-navy-800">Recovery workflow quick actions:</span>
           <button className="btn btn-secondary btn-sm" onClick={() => setAssignOpen(true)}><UserCheck size={13} /> Assign RM</button>
           <button className="btn btn-secondary btn-sm" onClick={() => setCallOpen(true)}><PhoneCall size={13} /> Log call</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => setSmsOpen(true)}><MessageSquare size={13} /> Send SMS</button>
           <Link to={`/ptp-calls?tab=new&loan=${loan.id}`} className="btn btn-secondary btn-sm"><CalendarCheck size={13} /> Record PTP</Link>
           <Link to={`/rm-performance?tab=tasks&loan=${loan.id}&new=1`} className="btn btn-secondary btn-sm"><ClipboardList size={13} /> New task</Link>
           <Link to={`/rm-performance?tab=visits&loan=${loan.id}&new=1`} className="btn btn-secondary btn-sm"><Footprints size={13} /> Schedule visit</Link>
@@ -501,20 +491,44 @@ export function LoanDetailsPage() {
       </div>
       <PageHeader
         title={loan.accountNo}
-        description={`${cust?.name ?? '—'} · CIF ${cust?.cif ?? '—'} · ${loan.product} · ${refs.branchName(loan.branchId)}`}
-        actions={
+        titleExtra={
           <>
             <StatusBadge status={loan.classification} />
             <StatusBadge status={loan.status} />
+          </>
+        }
+        description={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-slate-700">{cust?.name ?? '—'}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>CIF {cust?.cif ?? '—'}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>{loan.product}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>{refs.branchName(loan.branchId)}</span>
+          </div>
+        }
+        actions={
+          <div className="no-print flex flex-wrap items-center gap-2">
             <button className="btn btn-secondary btn-sm" onClick={() => setAssignOpen(true)}><UserCheck size={14} /> Assign RM</button>
             <button className="btn btn-secondary btn-sm" onClick={() => setCallOpen(true)}><PhoneCall size={14} /> Log call</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => setSmsOpen(true)}><MessageSquare size={14} /> Send SMS</button>
             <Link to={`/ptp-calls?tab=new&loan=${loan.id}`} className="btn btn-secondary btn-sm"><CalendarCheck size={14} /> Record PTP</Link>
-            <button className="btn btn-secondary btn-sm" onClick={() => setFormTarget(loan)}><Pencil size={14} /> Edit</button>
             <button className="btn btn-secondary btn-sm" disabled={loan.outstanding <= 0} onClick={() => setRecoverFor(loan)}><Banknote size={14} /> Record recovery</button>
-            <button className="btn btn-secondary btn-sm" onClick={recalc}><RefreshCw size={14} /> Recalculate</button>
-            <button className="btn btn-secondary btn-sm no-print" onClick={() => window.print()}><Printer size={14} /> Print</button>
-            <button className="btn btn-secondary btn-sm text-red-600 hover:!bg-red-50" onClick={remove}><Trash2 size={14} /> Delete</button>
-          </>
+            <PopoverMenu
+              width={200}
+              items={[
+                { label: 'Edit loan', icon: <Pencil size={15} />, onClick: () => setFormTarget(loan) },
+                { label: 'Recalculate', icon: <RefreshCw size={15} />, onClick: recalc },
+                { label: 'Print', icon: <Printer size={15} />, onClick: () => window.print() },
+              ]}
+              trigger={({ toggle, ref }) => (
+                <button ref={ref} type="button" className="btn btn-secondary btn-sm" onClick={toggle}>
+                  <MoreHorizontal size={14} /> More
+                </button>
+              )}
+            />
+          </div>
         }
       />
 
@@ -552,6 +566,7 @@ export function LoanDetailsPage() {
       <RecordRecoveryModal loan={recoverFor} onClose={() => setRecoverFor(null)} />
       <LoanFormModal target={formTarget} onClose={() => setFormTarget(null)} />
       <RecordCallModal open={callOpen} presetLoanId={loan.id} onClose={() => setCallOpen(false)} />
+      <SendSmsModal open={smsOpen} presetLoanId={loan.id} onClose={() => setSmsOpen(false)} />
       <FormModal
         open={assignOpen}
         title="Assign / Reassign Recovery Manager"

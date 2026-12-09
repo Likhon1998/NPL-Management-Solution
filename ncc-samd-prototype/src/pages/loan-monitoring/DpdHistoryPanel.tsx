@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { LineChartCard } from '../../components/charts/Charts';
 import { useCollection, useRefs } from '../../hooks/useData';
@@ -39,9 +40,20 @@ export function DpdHistoryPanel({ initialLoanId, fixed }: { initialLoanId: strin
           <p className="text-[11px] text-slate-500">Snapshots are taken at every month-end, on daily sync, payment, reclassification, manual edit and CBS import.</p>
         </div>
         {!fixed && (
-          <select aria-label="Select loan account" className="input w-auto max-w-[360px] py-1.5 text-xs" value={loanId} onChange={(e) => setLoanId(e.target.value)}>
-            {options.map((l) => <option key={l.id} value={l.id}>{l.accountNo} – {refs.customerName(l.customerId)} ({l.dpd} DPD)</option>)}
-          </select>
+          <SearchableSelect
+            aria-label="Select loan account"
+            size="sm"
+            className="w-auto max-w-[360px]"
+            allowEmpty={false}
+            value={loanId}
+            onChange={setLoanId}
+            options={options.map((l) => ({
+              value: l.id,
+              label: `${l.accountNo} – ${refs.customerName(l.customerId)} (${l.dpd} DPD)`,
+            }))}
+            placeholder="Select loan…"
+            searchThreshold={0}
+          />
         )}
       </div>
 

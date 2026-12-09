@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ExternalLink, FileText, Trash2, Upload } from 'lucide-react';
 import type { Attachment, Ptp } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { AttachmentPicker, Banner, KpiGrid, LoanCell, useAct, useConfirm, useRmData } from '../../components/rm/ui';
@@ -45,7 +46,7 @@ export function VisitReportsTab() {
     {
       key: 'file',
       header: 'Visit report',
-      width: '22%',
+      width: '12rem',
       accessor: (a) => a.fileName,
       render: (a) => (
         <div className="min-w-0">
@@ -60,14 +61,14 @@ export function VisitReportsTab() {
     {
       key: 'ptp',
       header: 'PTP',
-      width: '12%',
+      width: '5.5rem',
       accessor: (a) => a.ownerId,
-      render: (a) => <span className="text-[11px] text-slate-600">{a.ownerId}</span>,
+      render: (a) => <span className="truncate text-[11px] text-slate-600">{a.ownerId}</span>,
     },
     {
       key: 'loan',
       header: 'Loan / borrower',
-      width: '18%',
+      width: '11rem',
       accessor: (a) => refs.loanLabel(ptpById.get(a.ownerId)?.loanId ?? ''),
       render: (a) => {
         const p = ptpById.get(a.ownerId);
@@ -77,7 +78,7 @@ export function VisitReportsTab() {
     {
       key: 'status',
       header: 'PTP status',
-      width: '10%',
+      width: '6.75rem',
       accessor: (a) => ptpById.get(a.ownerId)?.status ?? '',
       render: (a) => {
         const p = ptpById.get(a.ownerId);
@@ -87,19 +88,20 @@ export function VisitReportsTab() {
     {
       key: 'note',
       header: 'Note',
-      width: '16%',
+      width: '12rem',
       accessor: (a) => a.note ?? '',
       render: (a) => <span className="line-clamp-2 text-[11px] text-slate-600">{a.note || 'Visit report (PDF)'}</span>,
     },
     {
       key: 'uploaded',
       header: 'Uploaded',
-      width: '14%',
+      width: '9rem',
+      align: 'right',
       accessor: (a) => a.createdAt,
       render: (a) => (
         <div className="text-[11px]">
           <div>{formatDateTime(a.createdAt)}</div>
-          <div className="text-slate-500">{a.uploadedByName}</div>
+          <div className="truncate text-slate-500">{a.uploadedByName}</div>
         </div>
       ),
     },
@@ -163,12 +165,14 @@ export function VisitReportsTab() {
         <div className="grid gap-3 lg:grid-cols-2">
           <div>
             <label className="label" htmlFor="visit-report-ptp">Promise-to-pay <span className="text-red-500">*</span></label>
-            <select id="visit-report-ptp" className="input" value={ptpId} onChange={(e) => setPtpId(e.target.value)}>
-              <option value="">Select PTP…</option>
-              {ptpOptions.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
-              ))}
-            </select>
+            <SearchableSelect
+              id="visit-report-ptp"
+              aria-label="Promise-to-pay"
+              value={ptpId}
+              onChange={setPtpId}
+              options={ptpOptions}
+              placeholder="Select PTP…"
+            />
             {selected && (
               <p className="mt-1.5 text-[11px] text-slate-500">
                 Loan {refs.loanAccount(selected.loanId)} · {refs.loanCustomer(selected.loanId)} · RM {refs.rmName(selected.rmId)}

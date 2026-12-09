@@ -30,19 +30,19 @@ export function CaseListTab() {
   const lawyerOpts = d.lawyers.map((l) => ({ value: l.name, label: l.name }));
 
   const columns: Column<Row>[] = [
-    { key: 'caseNo', header: 'Case number', accessor: (r) => r.c.caseNo, render: (r) => <button className="font-semibold text-navy-700 hover:underline" onClick={() => nav(`/legal/cases/${r.c.id}`)}>{r.c.caseNo}</button> },
-    { key: 'loan', header: 'Loan account', accessor: (r) => r.loan?.accountNo ?? '', render: (r) => <button className="text-navy-700 hover:underline" onClick={() => nav(`/loan-monitoring/loans/${r.c.loanId}`)}>{r.loan?.accountNo}</button> },
-    { key: 'borrower', header: 'Borrower', accessor: (r) => r.customer?.name ?? '' },
-    { key: 'court', header: 'Court', accessor: (r) => r.c.court, render: (r) => <span className="text-xs">{r.c.court}</span> },
-    { key: 'district', header: 'District', accessor: (r) => r.c.district ?? '' },
-    { key: 'type', header: 'Case type', accessor: (r) => r.c.caseType, render: (r) => <span className="text-xs">{r.c.caseType}</span> },
-    { key: 'lawyer', header: 'Assigned lawyer', accessor: (r) => r.c.lawyer },
-    { key: 'filing', header: 'Filing date', accessor: (r) => r.c.filingDate, render: (r) => formatDate(r.c.filingDate) },
-    { key: 'hearing', header: 'Next hearing', accessor: (r) => r.c.nextHearingDate ?? '', render: (r) => (r.c.nextHearingDate ? <span className={r.hearingOverdue ? 'font-semibold text-red-600' : ''}>{formatDate(r.c.nextHearingDate)}{r.hearingOverdue ? ' · overdue' : ''}</span> : <span className="text-slate-400">—</span>) },
-    { key: 'stage', header: 'Case stage', accessor: (r) => r.c.stage, render: (r) => <StatusBadge status={r.c.stage} /> },
-    { key: 'status', header: 'Status', accessor: (r) => r.c.status, render: (r) => <StatusBadge status={r.c.status} /> },
-    { key: 'claim', header: 'Claim', align: 'right', accessor: (r) => r.c.claimAmount, render: (r) => formatBDT(r.c.claimAmount) },
-    { key: 'remarks', header: 'Remarks', accessor: (r) => r.c.remarks, render: (r) => <span className="line-clamp-2 max-w-[260px] text-xs text-slate-600">{r.c.remarks || '—'}</span> },
+    { key: 'caseNo', header: 'Case number', width: '7rem', accessor: (r) => r.c.caseNo, render: (r) => <button className="truncate font-semibold text-navy-700 hover:underline" onClick={() => nav(`/legal/cases/${r.c.id}`)}>{r.c.caseNo}</button> },
+    { key: 'loan', header: 'Loan account', width: '8.5rem', accessor: (r) => r.loan?.accountNo ?? '', render: (r) => <button className="truncate text-navy-700 hover:underline" onClick={() => nav(`/loan-monitoring/loans/${r.c.loanId}`)}>{r.loan?.accountNo}</button> },
+    { key: 'borrower', header: 'Borrower', width: '10rem', accessor: (r) => r.customer?.name ?? '', render: (r) => <span className="line-clamp-2 font-medium text-slate-800">{r.customer?.name ?? ''}</span> },
+    { key: 'court', header: 'Court', width: '8rem', accessor: (r) => r.c.court, render: (r) => <span className="line-clamp-2 text-xs">{r.c.court}</span> },
+    { key: 'district', header: 'District', width: '7rem', accessor: (r) => r.c.district ?? '', render: (r) => <span className="truncate">{r.c.district ?? ''}</span> },
+    { key: 'type', header: 'Case type', width: '6.5rem', accessor: (r) => r.c.caseType, render: (r) => <span className="truncate text-xs">{r.c.caseType}</span> },
+    { key: 'lawyer', header: 'Assigned lawyer', width: '9rem', accessor: (r) => r.c.lawyer, render: (r) => <span className="line-clamp-2">{r.c.lawyer}</span> },
+    { key: 'filing', header: 'Filing date', width: '7rem', align: 'right', accessor: (r) => r.c.filingDate, render: (r) => formatDate(r.c.filingDate) },
+    { key: 'hearing', header: 'Next hearing', width: '7.5rem', align: 'right', accessor: (r) => r.c.nextHearingDate ?? '', render: (r) => (r.c.nextHearingDate ? <span className={r.hearingOverdue ? 'font-semibold text-red-600' : ''}>{formatDate(r.c.nextHearingDate)}{r.hearingOverdue ? ' · overdue' : ''}</span> : <span className="text-slate-400">—</span>) },
+    { key: 'stage', header: 'Case stage', width: '6.75rem', accessor: (r) => r.c.stage, render: (r) => <StatusBadge status={r.c.stage} /> },
+    { key: 'status', header: 'Status', width: '6.75rem', accessor: (r) => r.c.status, render: (r) => <StatusBadge status={r.c.status} /> },
+    { key: 'claim', header: 'Claim', width: '7.5rem', align: 'right', accessor: (r) => r.c.claimAmount, render: (r) => formatBDT(r.c.claimAmount) },
+    { key: 'remarks', header: 'Remarks', width: '12rem', accessor: (r) => r.c.remarks, render: (r) => <span className="line-clamp-2 text-xs text-slate-600">{r.c.remarks || '—'}</span> },
   ];
   const filters: FilterDef<Row>[] = [
     { key: 'status', label: 'Status', options: toOptions(CASE_STATUSES), accessor: (r) => r.c.status },

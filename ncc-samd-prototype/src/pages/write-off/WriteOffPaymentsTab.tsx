@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { Banknote, RotateCcw } from 'lucide-react';
 import type { Recovery } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { Section, useAct, useConfirm } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { calculateWriteOffRecovery } from '../../services/business';
@@ -131,14 +132,16 @@ export function WriteOffPaymentsTab() {
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="label">Loan account (Written Off) *</label>
-            <select className="input" value={writeOffId} onChange={(e) => setWriteOffId(e.target.value)} required>
-              <option value="">Select written-off loan account…</option>
-              {writtenAccounts.map((w) => (
-                <option key={w.id} value={w.id}>
-                  {refs.loanAccount(w.loanId)} — {refs.loanCustomer(w.loanId)} ({w.id})
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              value={writeOffId}
+              onChange={setWriteOffId}
+              placeholder="Select written-off loan account…"
+              searchThreshold={0}
+              options={writtenAccounts.map((w) => ({
+                value: w.id,
+                label: `${refs.loanAccount(w.loanId)} — ${refs.loanCustomer(w.loanId)} (${w.id})`,
+              }))}
+            />
           </div>
 
           {selectedWo && selectedStats && (

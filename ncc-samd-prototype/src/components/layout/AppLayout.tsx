@@ -5,7 +5,6 @@ import { Topbar } from './Topbar';
 import { HeaderSlotContext } from '../common/PageHeader';
 import { MainNav } from './MainNav';
 import { BrandLogo } from './BrandLogo';
-import { SiteFooter } from './SiteFooter';
 import { NotificationDrawer } from './NotificationDrawer';
 import { MODULES } from '../../data/modules';
 import { UI_PREFS_KEY } from '../../services/storage';
@@ -37,7 +36,7 @@ function Breadcrumbs({ sectionSlotRef }: { sectionSlotRef: (el: HTMLDivElement |
   const { pathname } = useLocation();
   const mod = MODULES.find((m) => pathname === m.path || pathname.startsWith(`${m.path}/`));
   return (
-    <div className="no-print mb-3 flex min-w-0 items-center gap-2 overflow-hidden">
+    <div className="no-print mb-3 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5">
       <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-xs text-slate-500">
         <Link to="/" className="inline-flex shrink-0 items-center gap-1 text-navy-700 hover:underline">
           <Home size={13} /> Home
@@ -57,15 +56,15 @@ function Breadcrumbs({ sectionSlotRef }: { sectionSlotRef: (el: HTMLDivElement |
           <span className="truncate font-bold text-navy-700">Executive Dashboard</span>
         )}
       </nav>
-      {/* Section dropdown lives in this same breadcrumb line, on the right */}
-      <div ref={sectionSlotRef} className="ml-auto flex max-w-[55%] shrink-0 items-center justify-end gap-2 sm:max-w-none" />
+      {/* Section dropdown + module actions — wrap instead of crushing the breadcrumb */}
+      <div ref={sectionSlotRef} className="ml-auto flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2" />
     </div>
   );
 }
 
 /**
  * Page shell: header and header stay across the top.
- * Module navigation is a left sidebar; page content and footer sit beside it.
+ * Module navigation is a left sidebar; page content sits beside it.
  */
 export function AppLayout() {
   const bank = useBank();
@@ -121,7 +120,6 @@ export function AppLayout() {
               </HeaderSlotContext.Provider>
             </div>
           </main>
-          <SiteFooter />
         </div>
       </div>
       <NotificationDrawer open={notifOpen} onClose={() => setNotifOpen(false)} />

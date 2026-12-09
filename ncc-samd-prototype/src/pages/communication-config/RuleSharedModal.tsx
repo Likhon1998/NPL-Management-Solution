@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Mail, MessageSquare, PhoneCall, Plus, Send, Sparkles, Trash2 } from 'lucide-react';
 import type { CommRule, UnifiedCommLog } from '../../types';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { Modal } from '../../components/modals/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useAct } from '../../components/rm/ui';
@@ -102,13 +103,20 @@ export function TestRuleModal({ rule, onClose }: { rule: CommRule | null; onClos
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <label className="label">Sample Loan Account for Preview &amp; Test</label>
-            <select className="input" value={loanId} onChange={(e) => { setLoanId(e.target.value); setResult(null); }}>
-              {liveLoans.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.accountNo} — {refs.loanCustomer(l.id)} ({l.dpd} DPD)
-                </option>
-              ))}
-            </select>
+            <SearchableSelect
+              allowEmpty={false}
+              value={loanId}
+              onChange={(id) => {
+                setLoanId(id);
+                setResult(null);
+              }}
+              searchThreshold={0}
+              options={liveLoans.map((l) => ({
+                value: l.id,
+                label: `${l.accountNo} — ${refs.loanCustomer(l.id)} (${l.dpd} DPD)`,
+              }))}
+              placeholder="Select loan…"
+            />
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
             <div className="font-semibold text-navy-900">Rule Summary</div>
@@ -314,24 +322,34 @@ export function SmsRuleModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Trigger Type *</label>
-              <select className="input" value={triggerType} onChange={(e) => setTriggerType(e.target.value as NonNullable<CommRule['triggerType']>)}>
-                {COMM_TRIGGER_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+              <SearchableSelect
+                allowEmpty={false}
+                value={triggerType}
+                onChange={(v) => setTriggerType(v as NonNullable<CommRule['triggerType']>)}
+                options={COMM_TRIGGER_TYPES.map((t) => ({ value: t, label: t }))}
+                placeholder="Trigger type"
+              />
             </div>
             <div>
               <label className="label">SMS Gateway *</label>
-              <select className="input" value={gatewayId} onChange={(e) => setGatewayId(e.target.value)}>
-                {gateways.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.status})</option>)}
-              </select>
+              <SearchableSelect
+                allowEmpty={false}
+                value={gatewayId}
+                onChange={setGatewayId}
+                options={gateways.map((g) => ({ value: g.id, label: `${g.name} (${g.status})` }))}
+                placeholder="Gateway"
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Base Template</label>
-              <select className="input" value={templateId} onChange={(e) => handleTemplatePick(e.target.value)}>
-                <option value="">Custom SMS template</option>
-                {templates.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.language})</option>)}
-              </select>
+              <SearchableSelect
+                value={templateId}
+                onChange={handleTemplatePick}
+                placeholder="Custom SMS template"
+                options={templates.map((t) => ({ value: t.id, label: `${t.name} (${t.language})` }))}
+              />
             </div>
             <div>
               <label className="label">Frequency &amp; Status</label>
@@ -361,22 +379,32 @@ export function SmsRuleModal({
               </div>
               <div>
                 <label className="label">Borrower Segment</label>
-                <select className="input" value={borrowerSegment} onChange={(e) => setBorrowerSegment(e.target.value)}>
-                  {BORROWER_SEGMENTS.map((s) => <option key={s} value={s}>{s}</option>)}
-                </select>
+                <SearchableSelect
+                  allowEmpty={false}
+                  value={borrowerSegment}
+                  onChange={setBorrowerSegment}
+                  options={BORROWER_SEGMENTS.map((s) => ({ value: s, label: s }))}
+                  placeholder="Borrower segment"
+                />
               </div>
               <div>
                 <label className="label">Classification</label>
-                <select className="input" value={classificationFilter} onChange={(e) => setClassificationFilter(e.target.value)}>
-                  {CLASSIFICATION_FILTERS.map((c) => <option key={c} value={c}>{c}</option>)}
-                </select>
+                <SearchableSelect
+                  allowEmpty={false}
+                  value={classificationFilter}
+                  onChange={setClassificationFilter}
+                  options={CLASSIFICATION_FILTERS.map((c) => ({ value: c, label: c }))}
+                  placeholder="Classification"
+                />
               </div>
               <div className="col-span-2">
                 <label className="label">Branch Scope (Optional)</label>
-                <select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-                  <option value="">All Branches</option>
-                  {branches.map((b) => <option key={b.id} value={b.id}>{b.name} ({b.code})</option>)}
-                </select>
+                <SearchableSelect
+                  value={branchId}
+                  onChange={setBranchId}
+                  placeholder="All Branches"
+                  options={branches.map((b) => ({ value: b.id, label: `${b.name} (${b.code})` }))}
+                />
               </div>
             </div>
           </div>
@@ -533,15 +561,23 @@ export function EmailRuleModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Trigger Type *</label>
-              <select className="input" value={triggerType} onChange={(e) => setTriggerType(e.target.value as NonNullable<CommRule['triggerType']>)}>
-                {COMM_TRIGGER_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+              <SearchableSelect
+                allowEmpty={false}
+                value={triggerType}
+                onChange={(v) => setTriggerType(v as NonNullable<CommRule['triggerType']>)}
+                options={COMM_TRIGGER_TYPES.map((t) => ({ value: t, label: t }))}
+                placeholder="Trigger type"
+              />
             </div>
             <div>
               <label className="label">Email Gateway *</label>
-              <select className="input" value={gatewayId} onChange={(e) => setGatewayId(e.target.value)}>
-                {gateways.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.status})</option>)}
-              </select>
+              <SearchableSelect
+                allowEmpty={false}
+                value={gatewayId}
+                onChange={setGatewayId}
+                options={gateways.map((g) => ({ value: g.id, label: `${g.name} (${g.status})` }))}
+                placeholder="Gateway"
+              />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -596,10 +632,12 @@ export function EmailRuleModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Base Email Template</label>
-              <select className="input" value={templateId} onChange={(e) => handleTemplatePick(e.target.value)}>
-                <option value="">Custom content</option>
-                {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
+              <SearchableSelect
+                value={templateId}
+                onChange={handleTemplatePick}
+                placeholder="Custom content"
+                options={templates.map((t) => ({ value: t.id, label: t.name }))}
+              />
             </div>
             <div>
               <label className="label">Format</label>
@@ -784,9 +822,13 @@ export function BotRuleModal({
           <div className="grid grid-cols-3 gap-2">
             <div>
               <label className="label">Trigger Type *</label>
-              <select className="input" value={triggerType} onChange={(e) => setTriggerType(e.target.value as NonNullable<CommRule['triggerType']>)}>
-                {COMM_TRIGGER_TYPES.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+              <SearchableSelect
+                allowEmpty={false}
+                value={triggerType}
+                onChange={(v) => setTriggerType(v as NonNullable<CommRule['triggerType']>)}
+                options={COMM_TRIGGER_TYPES.map((t) => ({ value: t, label: t }))}
+                placeholder="Trigger type"
+              />
             </div>
             <div>
               <label className="label">Voice Language *</label>
@@ -816,9 +858,13 @@ export function BotRuleModal({
             </div>
             <div>
               <label className="label">BOT Gateway</label>
-              <select className="input" value={gatewayId} onChange={(e) => setGatewayId(e.target.value)}>
-                {gateways.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
-              </select>
+              <SearchableSelect
+                allowEmpty={false}
+                value={gatewayId}
+                onChange={setGatewayId}
+                options={gateways.map((g) => ({ value: g.id, label: g.name }))}
+                placeholder="BOT Gateway"
+              />
             </div>
           </div>
 

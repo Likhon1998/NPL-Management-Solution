@@ -92,14 +92,14 @@ export function DpdTrackingTab() {
   });
 
   const columns: Column<Move>[] = [
-    { key: 'account', header: 'Account', accessor: (m) => m.loan.accountNo, render: (m) => <Link to={loanDetailsPath(m.id, 'overview')} className="font-semibold text-navy-700 hover:underline">{m.loan.accountNo}</Link> },
-    { key: 'borrower', header: 'Borrower', accessor: (m) => refs.customerName(m.loan.customerId) },
-    { key: 'branch', header: 'Branch', accessor: (m) => refs.branchName(m.loan.branchId) },
-    { key: 'movement', header: 'Classification movement', accessor: (m) => `${m.from} ${m.to}`, render: (m) => <span className="inline-flex items-center gap-1.5"><StatusBadge status={m.from} /><ArrowRight size={12} className="text-slate-400" /><StatusBadge status={m.to} /></span> },
-    { key: 'direction', header: 'Direction', accessor: (m) => m.direction, render: (m) => <span className={`inline-flex items-center gap-1 text-xs font-semibold ${m.direction === 'Downgrade' ? 'text-red-600' : 'text-emerald-600'}`}>{m.direction === 'Downgrade' ? <ArrowDownRight size={14} /> : <ArrowUpRight size={14} />}{m.direction}</span> },
-    { key: 'dpd', header: 'DPD then → now', align: 'right', accessor: (m) => m.dpdTo, render: (m) => `${m.dpdFrom} → ${m.dpdTo}` },
-    { key: 'out', header: 'Outstanding', align: 'right', accessor: (m) => m.loan.outstanding, render: (m) => formatBDT(m.loan.outstanding) },
-    { key: 'on', header: 'Changed on', accessor: (m) => m.changedOn, render: (m) => formatDate(m.changedOn) },
+    { key: 'account', header: 'Account', width: '8.5rem', accessor: (m) => m.loan.accountNo, render: (m) => <Link to={loanDetailsPath(m.id, 'overview')} className="block truncate font-semibold text-navy-700 hover:underline">{m.loan.accountNo}</Link> },
+    { key: 'borrower', header: 'Borrower', width: '10rem', accessor: (m) => refs.customerName(m.loan.customerId), render: (m) => <span className="line-clamp-2 font-medium text-slate-800">{refs.customerName(m.loan.customerId)}</span> },
+    { key: 'branch', header: 'Branch', width: '7.5rem', accessor: (m) => refs.branchName(m.loan.branchId), render: (m) => <span className="line-clamp-2 text-[11px]">{refs.branchName(m.loan.branchId)}</span> },
+    { key: 'movement', header: 'Classification movement', width: '12rem', accessor: (m) => `${m.from} ${m.to}`, render: (m) => <span className="inline-flex items-center gap-1.5"><StatusBadge status={m.from} /><ArrowRight size={12} className="text-slate-400" /><StatusBadge status={m.to} /></span> },
+    { key: 'direction', header: 'Direction', width: '6.5rem', accessor: (m) => m.direction, render: (m) => <span className={`inline-flex items-center gap-1 text-xs font-semibold ${m.direction === 'Downgrade' ? 'text-red-600' : 'text-emerald-600'}`}>{m.direction === 'Downgrade' ? <ArrowDownRight size={14} /> : <ArrowUpRight size={14} />}{m.direction}</span> },
+    { key: 'dpd', header: 'DPD then → now', width: '5.5rem', align: 'right', accessor: (m) => m.dpdTo, render: (m) => `${m.dpdFrom} → ${m.dpdTo}` },
+    { key: 'out', header: 'Outstanding', width: '7.5rem', align: 'right', accessor: (m) => m.loan.outstanding, render: (m) => formatBDT(m.loan.outstanding) },
+    { key: 'on', header: 'Changed on', width: '7rem', align: 'right', accessor: (m) => m.changedOn, render: (m) => formatDate(m.changedOn) },
   ];
 
   const defaultLoan = params.get('loan') ?? [...live].sort((a, b) => b.dpd - a.dpd)[0]?.id ?? '';

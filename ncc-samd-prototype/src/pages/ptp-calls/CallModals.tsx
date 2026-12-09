@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PhoneCall } from 'lucide-react';
 import type { BorrowerSentiment, CallLog, CallOutcome, CallSchedule, PtpConfidence } from '../../types';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { Modal } from '../../components/modals/Modal';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { AttachmentPicker, Banner, KV, LoanPicker } from '../../components/rm/ui';
@@ -120,7 +121,15 @@ export function RecordCallModal({ open, schedule, presetLoanId, onClose }: { ope
           {outcome && <p className="mt-1.5 text-[11px] text-slate-500">{OUTCOME_HELP[outcome]}</p>}
         </div>
         {!noTalk && <div><label className="label">Duration (seconds) <span className="text-red-500">*</span></label><input type="number" className="input" min={1} value={duration} onChange={(e) => setDuration(e.target.value)} placeholder="e.g. 180" /></div>}
-        <div><label className="label">Borrower sentiment</label><select className="input" value={sentiment} onChange={(e) => setSentiment(e.target.value as BorrowerSentiment | '')}><option value="">Not assessed</option>{SENTIMENTS.map((s) => <option key={s}>{s}</option>)}</select></div>
+        <div>
+          <label className="label">Borrower sentiment</label>
+          <SearchableSelect
+            value={sentiment}
+            onChange={(v) => setSentiment(v as BorrowerSentiment | '')}
+            placeholder="Not assessed"
+            options={SENTIMENTS.map((s) => ({ value: s, label: s }))}
+          />
+        </div>
         <div className="sm:col-span-2"><label className="label">Call notes <span className="text-red-500">*</span></label><textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="What was discussed and agreed?" /></div>
 
         {outcome === 'Callback Requested' && (

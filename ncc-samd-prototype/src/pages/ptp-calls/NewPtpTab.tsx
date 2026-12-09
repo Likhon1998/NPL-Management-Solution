@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Handshake } from 'lucide-react';
 import type { BorrowerSentiment, Ptp, PtpConfidence } from '../../types';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Banner, KV, LoanPicker, Section, useRmData } from '../../components/rm/ui';
 import { useRefs } from '../../hooks/useData';
@@ -81,9 +82,26 @@ export function NewPtpTab() {
           </div>
           <div><label className="label">Expected payment date <span className="text-red-500">*</span></label><input type="date" className="input" min={today} value={date} onChange={(e) => setDate(e.target.value)} /></div>
           <div><label className="label">Payment mode <span className="text-red-500">*</span></label><select className="input" value={mode} onChange={(e) => setMode(e.target.value)}>{PAYMENT_MODES.map((m) => <option key={m}>{m}</option>)}</select></div>
-          <div><label className="label">Recovery Manager</label><select className="input" value={rmId} onChange={(e) => setRmId(e.target.value)}><option value="">{loan ? `Loan’s RM – ${refs.rmName(loan.rmId)}` : 'Loan’s assigned RM'}</option>{data.rms.filter((r) => r.status === 'Active').map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}</select></div>
+          <div>
+            <label className="label">Recovery Manager</label>
+            <SearchableSelect
+              value={rmId}
+              onChange={setRmId}
+              placeholder={loan ? `Loan’s RM – ${refs.rmName(loan.rmId)}` : 'Loan’s assigned RM'}
+              options={data.rms.filter((r) => r.status === 'Active').map((r) => ({ value: r.id, label: r.name }))}
+            />
+          </div>
           <div><label className="label">Confidence level <span className="text-red-500">*</span></label><select className="input" value={confidence} onChange={(e) => setConfidence(e.target.value as PtpConfidence)}>{PTP_CONFIDENCE.map((c) => <option key={c}>{c}</option>)}</select><p className="mt-1 text-[11px] text-slate-500">How sure is the RM that the borrower will pay?</p></div>
-          <div><label className="label">Borrower sentiment <span className="text-red-500">*</span></label><select className="input" value={sentiment} onChange={(e) => setSentiment(e.target.value as BorrowerSentiment)}>{SENTIMENTS.map((c) => <option key={c}>{c}</option>)}</select></div>
+          <div>
+            <label className="label">Borrower sentiment <span className="text-red-500">*</span></label>
+            <SearchableSelect
+              allowEmpty={false}
+              value={sentiment}
+              onChange={(v) => setSentiment(v as BorrowerSentiment)}
+              options={SENTIMENTS.map((c) => ({ value: c, label: c }))}
+              placeholder="Sentiment"
+            />
+          </div>
           <div className="sm:col-span-2"><label className="label">RM notes</label><textarea className="input" rows={3} value={remarks} onChange={(e) => setRemarks(e.target.value)} placeholder="What did the borrower say? Source of funds, conditions, who will pay…" /></div>
         </div>
         {error && <Banner tone="danger" className="mt-3">{error}</Banner>}

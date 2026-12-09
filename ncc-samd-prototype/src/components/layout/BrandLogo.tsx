@@ -13,7 +13,11 @@ export function BrandLogo({ className, to = '/' }: { className?: string; to?: st
         width={bank.logoWidth}
         height={bank.logoHeight}
         draggable={false}
-        className={cn('w-auto max-w-full object-contain object-left select-none', className ?? 'h-[52px]')}
+        decoding="async"
+        className={cn(
+          'w-auto max-w-full object-contain object-left select-none [image-rendering:auto]',
+          className ?? 'h-[52px]',
+        )}
       />
     </Link>
   );

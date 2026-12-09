@@ -169,12 +169,30 @@ export function CaseDetailsPage() {
       <PageHeader
         title={c.caseNo}
         icon={Gavel}
-        badge={c.status}
-        description={`${c.caseType} · ${c.court} · ${customer?.name ?? ''} · ${loan?.accountNo ?? ''}`}
+        titleExtra={<StatusBadge status={c.status} />}
+        description={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-medium text-slate-700">{c.caseType}</span>
+            <span className="text-slate-300" aria-hidden>·</span>
+            <span>{c.court}</span>
+            {customer?.name && (
+              <>
+                <span className="text-slate-300" aria-hidden>·</span>
+                <span>{customer.name}</span>
+              </>
+            )}
+            {loan?.accountNo && (
+              <>
+                <span className="text-slate-300" aria-hidden>·</span>
+                <span>{loan.accountNo}</span>
+              </>
+            )}
+          </div>
+        }
         actions={
-          <>
-            <button className="btn btn-ghost btn-sm no-print" onClick={() => nav('/legal?tab=cases')}><ArrowLeft size={14} /> Case list</button>
-            <button className="btn btn-secondary btn-sm no-print" onClick={() => window.print()}><Printer size={14} /> Print</button>
+          <div className="no-print flex flex-wrap gap-2">
+            <button className="btn btn-ghost btn-sm" onClick={() => nav('/legal?tab=cases')}><ArrowLeft size={14} /> Case list</button>
+            <button className="btn btn-secondary btn-sm" onClick={() => window.print()}><Printer size={14} /> Print</button>
             {openCase && <button className="btn btn-primary btn-sm" onClick={() => { setHearingEntry(pendingHearing?.id); setDlg('hearing'); }}><Gavel size={14} /> Record hearing update</button>}
             <PopoverMenu
               width={230}
@@ -189,7 +207,7 @@ export function CaseDetailsPage() {
               ]}
               trigger={({ toggle, ref }) => <button ref={ref} className="btn btn-secondary btn-sm" onClick={toggle}><MoreHorizontal size={14} /> More actions</button>}
             />
-          </>
+          </div>
         }
       />
       {sum.hearingOverdue && <Banner tone="warning" className="mb-4" title="Hearing outcome overdue">The hearing on {formatDate(c.nextHearingDate)} has passed. Record the order and the next date.</Banner>}

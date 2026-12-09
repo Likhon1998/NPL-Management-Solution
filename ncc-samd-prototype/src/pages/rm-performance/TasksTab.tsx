@@ -57,13 +57,13 @@ export function TasksTab() {
   };
 
   const columns: Column<RmTask>[] = [
-    { key: 'title', header: 'Task', accessor: (t) => t.title, render: (t) => <div className="max-w-xs"><div className="font-medium text-slate-800">{t.title}</div>{t.source === 'Suggested' && <span className="text-[10px] font-semibold uppercase tracking-wide text-violet-600">Suggested · {t.reason}</span>}</div> },
-    { key: 'loan', header: 'Loan / borrower', accessor: (t) => refs.loanLabel(t.loanId), render: (t) => <LoanCell loanId={t.loanId} /> },
-    { key: 'rm', header: 'Assigned to', accessor: (t) => refs.rmName(t.rmId) },
-    { key: 'category', header: 'Category' },
-    { key: 'priority', header: 'Priority', accessor: (t) => PRIORITY_RANK[t.priority], render: (t) => <StatusBadge status={t.priority} /> },
-    { key: 'due', header: 'Due', accessor: (t) => t.dueDate, render: (t) => <span className={cn(isTaskOverdue(t, today) && 'font-semibold text-red-600')}>{formatDate(t.dueDate)}{isTaskOverdue(t, today) && ' · overdue'}</span> },
-    { key: 'status', header: 'Status', render: (t) => <StatusBadge status={t.status} /> },
+    { key: 'title', header: 'Task', width: '12rem', accessor: (t) => t.title, render: (t) => <div className="min-w-0"><div className="line-clamp-2 font-medium text-slate-800">{t.title}</div>{t.source === 'Suggested' && <span className="line-clamp-1 text-[10px] font-semibold uppercase tracking-wide text-violet-600">Suggested · {t.reason}</span>}</div> },
+    { key: 'loan', header: 'Loan / borrower', width: '11rem', accessor: (t) => refs.loanLabel(t.loanId), render: (t) => <LoanCell loanId={t.loanId} /> },
+    { key: 'rm', header: 'Assigned to', width: '8.5rem', accessor: (t) => refs.rmName(t.rmId), render: (t) => <span className="line-clamp-2">{refs.rmName(t.rmId)}</span> },
+    { key: 'category', header: 'Category', width: '6.5rem', render: (t) => <span className="truncate text-[11px]">{t.category}</span> },
+    { key: 'priority', header: 'Priority', width: '6.75rem', accessor: (t) => PRIORITY_RANK[t.priority], render: (t) => <StatusBadge status={t.priority} /> },
+    { key: 'due', header: 'Due', width: '7rem', align: 'right', accessor: (t) => t.dueDate, render: (t) => <span className={cn(isTaskOverdue(t, today) && 'font-semibold text-red-600')}>{formatDate(t.dueDate)}{isTaskOverdue(t, today) && ' · overdue'}</span> },
+    { key: 'status', header: 'Status', width: '6.75rem', render: (t) => <StatusBadge status={t.status} /> },
   ];
   const filters: FilterDef<RmTask>[] = [
     { key: 'rm', label: 'Assigned to', options: data.rms.map((r) => ({ value: r.id, label: r.name })), accessor: (t) => t.rmId },

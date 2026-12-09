@@ -6,6 +6,7 @@ import { DataTable, type Column, type FilterDef } from '../../components/tables/
 import { Modal } from '../../components/modals/Modal';
 import { FormModal } from '../../components/modals/FormModal';
 import type { FieldDef } from '../../components/forms/types';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { BarChartCard } from '../../components/charts/Charts';
 import { Banner, LoanCell, Section, SubTabs, useAct, useRmData } from '../../components/rm/ui';
@@ -234,50 +235,46 @@ function BulkModal({ open, onClose }: { open: boolean; onClose: () => void }) {
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor="bulk-from-rm">From RM <span className="text-red-500">*</span></label>
-          <select
+          <SearchableSelect
             id="bulk-from-rm"
-            className="input"
             value={from}
-            onChange={(e) => {
-              const rmId = e.target.value;
+            onChange={(rmId) => {
               setFrom(rmId);
               if (to === rmId) setTo('');
               syncSelection(rmId, bucket);
             }}
-          >
-            <option value="">Select…</option>
-            <option value={UNASSIGNED}>Unassigned ({unassignedCount})</option>
-            {data.rms.map((r) => (
-              <option key={r.id} value={r.id}>{r.name}{r.status !== 'Active' ? ' (inactive)' : ''}</option>
-            ))}
-          </select>
+            placeholder="Select…"
+            options={[
+              { value: UNASSIGNED, label: `Unassigned (${unassignedCount})` },
+              ...data.rms.map((r) => ({
+                value: r.id,
+                label: `${r.name}${r.status !== 'Active' ? ' (inactive)' : ''}`,
+              })),
+            ]}
+          />
         </div>
         <div>
           <label className="label" htmlFor="bulk-to-rm">To RM <span className="text-red-500">*</span></label>
-          <select id="bulk-to-rm" className="input" value={to} onChange={(e) => setTo(e.target.value)}>
-            <option value="">Select…</option>
-            {active.filter((r) => r.id !== from).map((r) => (
-              <option key={r.id} value={r.id}>{r.name}</option>
-            ))}
-          </select>
+          <SearchableSelect
+            id="bulk-to-rm"
+            value={to}
+            onChange={setTo}
+            placeholder="Select…"
+            options={active.filter((r) => r.id !== from).map((r) => ({ value: r.id, label: r.name }))}
+          />
         </div>
         <div>
           <label className="label" htmlFor="bulk-dpd">DPD bucket (optional)</label>
-          <select
+          <SearchableSelect
             id="bulk-dpd"
-            className="input"
             value={bucket}
-            onChange={(e) => {
-              const next = e.target.value;
+            onChange={(next) => {
               setBucket(next);
               syncSelection(from, next, selected);
             }}
-          >
-            <option value="">All buckets</option>
-            {AGEING_BUCKETS.map((b) => (
-              <option key={b} value={b}>{b} days</option>
-            ))}
-          </select>
+            placeholder="All buckets"
+            options={AGEING_BUCKETS.map((b) => ({ value: b, label: `${b} days` }))}
+          />
         </div>
         <div className="flex items-end text-xs text-slate-600">
           {from ? (
@@ -540,10 +537,7 @@ function ScopeSelect({ label, value, onChange, options }: { label: string; value
   return (
     <label className="text-xs text-slate-700">
       {label}
-      <select className="input mt-1" value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">All</option>
-        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-      </select>
+      <SearchableSelect size="sm" className="mt-1" value={value} onChange={onChange} placeholder="All" options={options} />
     </label>
   );
 }

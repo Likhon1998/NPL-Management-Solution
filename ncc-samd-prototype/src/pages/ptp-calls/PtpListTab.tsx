@@ -35,16 +35,16 @@ export function PtpListTab() {
   const [detail, setDetail] = useState<string | null>(null);
 
   const columns: Column<Ptp>[] = [
-    { key: 'id', header: 'PTP', width: '7%', accessor: (p) => p.id, render: (p) => <span className="text-[10px] text-slate-500">{p.id.replace(/^PTP-0*/, 'PTP-')}</span> },
-    { key: 'loan', header: 'Loan / borrower', width: '16%', accessor: (p) => refs.loanLabel(p.loanId), render: (p) => <LoanCell loanId={p.loanId} /> },
-    { key: 'rm', header: 'RM', width: '11%', accessor: (p) => refs.rmName(p.rmId), render: (p) => <span className="line-clamp-2">{refs.rmName(p.rmId)}</span> },
-    { key: 'amount', header: 'Promised', width: '10%', align: 'right', accessor: (p) => p.promisedAmount, render: (p) => formatBDT(p.promisedAmount) },
-    { key: 'paid', header: 'Received', width: '9%', align: 'right', accessor: (p) => p.paidAmount, render: (p) => (p.paidAmount ? <span className="font-medium text-emerald-700">{formatBDT(p.paidAmount)}</span> : <span className="text-slate-400">—</span>) },
-    { key: 'date', header: 'Due', width: '11%', accessor: (p) => p.promisedDate, render: (p) => <span className={cn('text-[11px]', isOpenPtp(p) && p.promisedDate < today && 'font-semibold text-red-600')}>{formatDate(p.promisedDate)}{isOpenPtp(p) && p.promisedDate < today && <span className="block text-[10px]">overdue</span>}{isOpenPtp(p) && p.promisedDate === today && <span className="block text-[10px] text-amber-700">today</span>}</span> },
-    { key: 'mode', header: 'Mode', width: '10%', render: (p) => <span className="text-[11px]">{p.mode}</span> },
-    { key: 'confidence', header: 'Conf.', width: '8%', accessor: (p) => p.confidence ?? '', render: (p) => (p.confidence ? <StatusBadge status={p.confidence} /> : '—') },
-    { key: 'sentiment', header: 'Sent.', width: '8%', accessor: (p) => p.sentiment ?? '', render: (p) => (p.sentiment ? <StatusBadge status={p.sentiment} /> : '—') },
-    { key: 'status', header: 'Status', width: '10%', render: (p) => <StatusBadge status={p.status} /> },
+    { key: 'id', header: 'PTP', width: '5.5rem', accessor: (p) => p.id, render: (p) => <span className="text-[10px] text-slate-500">{p.id.replace(/^PTP-0*/, 'PTP-')}</span> },
+    { key: 'loan', header: 'Loan / borrower', width: '11rem', accessor: (p) => refs.loanLabel(p.loanId), render: (p) => <LoanCell loanId={p.loanId} /> },
+    { key: 'rm', header: 'RM', width: '8.5rem', accessor: (p) => refs.rmName(p.rmId), render: (p) => <span className="line-clamp-2">{refs.rmName(p.rmId)}</span> },
+    { key: 'amount', header: 'Promised', width: '7rem', align: 'right', accessor: (p) => p.promisedAmount, render: (p) => formatBDT(p.promisedAmount) },
+    { key: 'paid', header: 'Received', width: '7rem', align: 'right', accessor: (p) => p.paidAmount, render: (p) => (p.paidAmount ? <span className="font-medium text-emerald-700">{formatBDT(p.paidAmount)}</span> : <span className="text-slate-400">—</span>) },
+    { key: 'date', header: 'Due', width: '7rem', align: 'right', accessor: (p) => p.promisedDate, render: (p) => <span className={cn('text-[11px]', isOpenPtp(p) && p.promisedDate < today && 'font-semibold text-red-600')}>{formatDate(p.promisedDate)}{isOpenPtp(p) && p.promisedDate < today && <span className="block text-[10px]">overdue</span>}{isOpenPtp(p) && p.promisedDate === today && <span className="block text-[10px] text-amber-700">today</span>}</span> },
+    { key: 'mode', header: 'Mode', width: '6.5rem', render: (p) => <span className="truncate text-[11px]">{p.mode}</span> },
+    { key: 'confidence', header: 'Conf.', width: '6.5rem', accessor: (p) => p.confidence ?? '', render: (p) => (p.confidence ? <StatusBadge status={p.confidence} /> : '—') },
+    { key: 'sentiment', header: 'Sent.', width: '6.5rem', accessor: (p) => p.sentiment ?? '', render: (p) => (p.sentiment ? <StatusBadge status={p.sentiment} /> : '—') },
+    { key: 'status', header: 'Status', width: '6.75rem', render: (p) => <StatusBadge status={p.status} /> },
   ];
   const filters: FilterDef<Ptp>[] = [
     { key: 'status', label: 'Status', options: toOptions(STATUSES), accessor: (p) => p.status },

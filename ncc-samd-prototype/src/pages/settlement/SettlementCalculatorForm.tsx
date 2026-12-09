@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AlertTriangle, Calculator, FilePlus2, Info, Save, Send } from 'lucide-react';
 import type { Loan } from '../../types';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useToast } from '../../hooks/useToast';
 import {
@@ -158,20 +159,20 @@ export function SettlementCalculatorForm({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label className="mb-1 block text-xs font-medium text-slate-700">Loan Account (Auto-populates loan figures & collateral)</label>
-            <select className="input h-9 w-full min-w-0 truncate" value={form.loanId} onChange={(e) => onSelectLoan(e.target.value)}>
-              <option value="">-- Select Loan Account --</option>
-              {eligibleLoans.map((l) => {
-                const name = customerNameOf(l.customerId)
-                const amount = formatBDT(l.outstanding || l.principalOutstanding)
-                const full = `${l.accountNo} · ${name} [${l.status} / ${l.classification} · ${amount}]${existingLoanIds.has(l.id) ? ' (Has open settlement)' : ''}`
-                return (
-                  <option key={l.id} value={l.id} title={full}>
-                    {l.accountNo} · {name}
-                    {existingLoanIds.has(l.id) ? ' — open settlement' : ''}
-                  </option>
-                )
+            <SearchableSelect
+              className="h-9 w-full min-w-0"
+              value={form.loanId}
+              onChange={onSelectLoan}
+              placeholder="-- Select Loan Account --"
+              searchThreshold={0}
+              options={eligibleLoans.map((l) => {
+                const name = customerNameOf(l.customerId);
+                return {
+                  value: l.id,
+                  label: `${l.accountNo} · ${name}${existingLoanIds.has(l.id) ? ' — open settlement' : ''}`,
+                };
               })}
-            </select>
+            />
             {hasOpenProposal && (
               <p className="mt-1 text-[11px] text-amber-700">
                 Note: This loan already has an open settlement proposal — calculator preview works freely, or pick another account to create a new proposal.

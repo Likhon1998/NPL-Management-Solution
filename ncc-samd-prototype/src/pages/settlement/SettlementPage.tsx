@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { Settlement } from '../../types';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { ModulePage } from '../../components/common/PageHeader';
 import { TabbedPanels } from '../../components/common/Tabs';
 import { StatCard } from '../../components/common/StatCard';
@@ -136,10 +137,11 @@ export function SettlementPage() {
     {
       key: 'id',
       header: 'Proposal ID',
+      width: '7rem',
       accessor: (s) => `${s.id} ${s.settlementType ?? 'NPL'}`,
       render: (s) => (
-        <div>
-          <div className="font-mono text-xs font-semibold text-navy-900">{s.id}</div>
+        <div className="min-w-0">
+          <div className="truncate font-mono text-xs font-semibold text-navy-900">{s.id}</div>
           <div className="mt-0.5"><StatusBadge status={s.settlementType ?? 'NPL'} /></div>
         </div>
       ),
@@ -147,14 +149,15 @@ export function SettlementPage() {
     {
       key: 'loanId',
       header: 'Loan / Borrower',
+      width: '11rem',
       accessor: (s) => `${loanById.get(s.loanId)?.accountNo ?? s.loanId} ${custById.get(loanById.get(s.loanId)?.customerId ?? '')?.name ?? ''}`,
       render: (s) => {
         const l = loanById.get(s.loanId);
         const c = l ? custById.get(l.customerId) : undefined;
         return (
-          <div>
-            <div className="font-medium text-navy-800">{l?.accountNo ?? s.loanId}</div>
-            <div className="text-[11px] text-slate-500">{c?.name ?? '—'}</div>
+          <div className="min-w-0">
+            <div className="truncate font-medium text-navy-800">{l?.accountNo ?? s.loanId}</div>
+            <div className="truncate text-[11px] text-slate-500">{c?.name ?? '—'}</div>
           </div>
         );
       },
@@ -162,6 +165,7 @@ export function SettlementPage() {
     {
       key: 'outstandingAtProposal',
       header: 'Outstanding',
+      width: '7.5rem',
       align: 'right',
       accessor: (s) => s.outstandingAtProposal,
       render: (s) => formatBDT(s.outstandingAtProposal),
@@ -169,6 +173,7 @@ export function SettlementPage() {
     {
       key: 'waivedInterest',
       header: 'Waived Interest',
+      width: '7.5rem',
       align: 'right',
       accessor: (s) => s.waivedInterest ?? s.interestWaiver + s.penaltyWaiver,
       render: (s) => formatBDT(s.waivedInterest ?? s.interestWaiver + s.penaltyWaiver),
@@ -176,6 +181,7 @@ export function SettlementPage() {
     {
       key: 'settlementAmount',
       header: 'Final Settlement',
+      width: '8rem',
       align: 'right',
       accessor: (s) => s.finalSettlementAmount ?? s.settlementAmount,
       render: (s) => (
@@ -188,6 +194,7 @@ export function SettlementPage() {
     {
       key: 'paidAmount',
       header: 'Paid',
+      width: '7rem',
       align: 'right',
       accessor: (s) => s.paidAmount,
       render: (s) => formatBDT(s.paidAmount),
@@ -195,6 +202,8 @@ export function SettlementPage() {
     {
       key: 'expiryDate',
       header: 'Start / Expiry',
+      width: '7.5rem',
+      align: 'right',
       accessor: (s) => s.expiryDate ?? s.proposedDate,
       render: (s) => (
         <div className="text-[11px] text-slate-600">
@@ -203,7 +212,7 @@ export function SettlementPage() {
         </div>
       ),
     },
-    { key: 'status', header: 'Status', render: (s) => <StatusBadge status={s.status} /> },
+    { key: 'status', header: 'Status', width: '6.75rem', render: (s) => <StatusBadge status={s.status} /> },
   ];
 
   const listFilters: FilterDef<Settlement>[] = [
@@ -212,7 +221,7 @@ export function SettlementPage() {
   ];
 
   const rowActionButtons = (s: Settlement) => (
-    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+    <div className="flex flex-wrap items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
       <button className="btn btn-ghost px-2 py-1 text-[11px]" title="Inspect details" onClick={() => setInspectId(s.id)}>
         <Eye size={13} /> Details
       </button>
@@ -335,6 +344,7 @@ export function SettlementPage() {
       defaultSort={{ key: 'proposedDate', dir: 'desc' }}
       onRowClick={(s) => setInspectId(s.id)}
       actions={rowActionButtons}
+      actionsWidth="14rem"
     />
   );
 
@@ -357,6 +367,7 @@ export function SettlementPage() {
         exportModule="Settlement Management"
         onRowClick={(s) => setInspectId(s.id)}
         actions={rowActionButtons}
+        actionsWidth="14rem"
       />
     </div>
   );
@@ -366,13 +377,17 @@ export function SettlementPage() {
       <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <label className="mb-1 block text-[11px] font-medium text-slate-500">Select Settlement Proposal</label>
-          <select className="input h-9 min-w-[300px]" value={detailTarget.id} onChange={(e) => setDetailTabId(e.target.value)}>
-            {settlements.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.id} · {loanById.get(s.loanId)?.accountNo ?? s.loanId} ({s.settlementType ?? 'NPL'} · {s.status})
-              </option>
-            ))}
-          </select>
+          <SearchableSelect
+            className="h-9 min-w-[300px]"
+            allowEmpty={false}
+            value={detailTarget.id}
+            onChange={setDetailTabId}
+            options={settlements.map((s) => ({
+              value: s.id,
+              label: `${s.id} · ${loanById.get(s.loanId)?.accountNo ?? s.loanId} (${s.settlementType ?? 'NPL'} · ${s.status})`,
+            }))}
+            placeholder="Select settlement…"
+          />
         </div>
         <div className="text-xs text-slate-500">
           Minimum recovery threshold: <strong className="text-navy-800">{minPct}%</strong>

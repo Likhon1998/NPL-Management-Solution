@@ -58,21 +58,23 @@ export function WriteOffProposalsTab() {
     {
       key: 'loan',
       header: 'Loan / borrower',
+      width: '11rem',
       accessor: (w) => `${refs.loanLabel(w.loanId)} ${w.id}`,
       render: (w) => (
-        <div>
-          <div className="font-medium text-navy-800">{refs.loanAccount(w.loanId)}</div>
-          <div className="text-[11px] text-slate-500">
+        <div className="min-w-0">
+          <div className="truncate font-medium text-navy-800">{refs.loanAccount(w.loanId)}</div>
+          <div className="truncate text-[11px] text-slate-500">
             {refs.loanCustomer(w.loanId)} · {w.id}
           </div>
         </div>
       ),
     },
-    { key: 'proposedAmount', header: 'Amount', align: 'right', accessor: (w) => w.proposedAmount, render: (w) => formatBDT(w.proposedAmount) },
-    { key: 'provisionHeld', header: 'Provision', align: 'right', accessor: (w) => w.provisionHeld, render: (w) => formatBDT(w.provisionHeld) },
+    { key: 'proposedAmount', header: 'Amount', width: '7.5rem', align: 'right', accessor: (w) => w.proposedAmount, render: (w) => formatBDT(w.proposedAmount) },
+    { key: 'provisionHeld', header: 'Provision', width: '7rem', align: 'right', accessor: (w) => w.provisionHeld, render: (w) => formatBDT(w.provisionHeld) },
     {
       key: 'postWoRecovery',
       header: 'Post-WO recovered',
+      width: '8rem',
       align: 'right',
       accessor: (w) => calculateWriteOffRecovery(w, recoveries).recovered,
       render: (w) => {
@@ -80,10 +82,10 @@ export function WriteOffProposalsTab() {
         return w.status === 'Written Off' ? `${formatBDT(r.recovered)} (${r.recoveryRate.toFixed(1)}%)` : '—';
       },
     },
-    { key: 'reason', header: 'Reason' },
-    { key: 'proposedDate', header: 'Proposed', accessor: (w) => w.proposedDate, render: (w) => formatDate(w.proposedDate) },
-    { key: 'approver', header: 'Decision by', accessor: (w) => w.approver ?? '', render: (w) => w.approver ?? '—' },
-    { key: 'status', header: 'Status', render: (w) => <StatusBadge status={w.status} /> },
+    { key: 'reason', header: 'Reason', width: '12rem', render: (w) => <span className="line-clamp-2 text-[11px]">{w.reason}</span> },
+    { key: 'proposedDate', header: 'Proposed', width: '7rem', align: 'right', accessor: (w) => w.proposedDate, render: (w) => formatDate(w.proposedDate) },
+    { key: 'approver', header: 'Decision by', width: '8.5rem', accessor: (w) => w.approver ?? '', render: (w) => <span className="line-clamp-2">{w.approver ?? '—'}</span> },
+    { key: 'status', header: 'Status', width: '6.75rem', render: (w) => <StatusBadge status={w.status} /> },
   ];
 
   const filters: FilterDef<WriteOff>[] = [

@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { FieldDef, FormValues } from './types';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { cn } from '../../utils/cn';
 import type { Option } from '../../types';
 
@@ -163,19 +164,18 @@ export function DynamicForm({ formId, fields, defaultValues, isEdit, onSubmit }:
                     {...register(f.name, { onChange: (e) => applyEffects(f, e.target.value) })}
                   />
                 ) : f.type === 'select' ? (
-                  <select
+                  <SearchableSelect
                     id={id}
                     disabled={disabled}
                     className={cls}
-                    {...register(f.name, { onChange: (e) => applyEffects(f, e.target.value) })}
-                  >
-                    <option value="">{f.placeholder ?? 'Select…'}</option>
-                    {(opts ?? []).map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {o.label}
-                      </option>
-                    ))}
-                  </select>
+                    value={String(values[f.name] ?? '')}
+                    placeholder={f.placeholder ?? 'Select…'}
+                    options={opts ?? []}
+                    onChange={(v) => {
+                      setValue(f.name, v, { shouldDirty: true, shouldValidate: true, shouldTouch: true });
+                      applyEffects(f, v);
+                    }}
+                  />
                 ) : (
                   <div className="relative">
                     {f.prefix && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-slate-400">{f.prefix}</span>}

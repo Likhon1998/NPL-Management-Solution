@@ -33,15 +33,15 @@ export function EarlyWarningsTab() {
   const data = useMemo(() => warnings.filter((w) => (mode === 'all' ? true : mode === 'active' ? w.status !== 'Resolved' : w.status === 'Resolved')), [warnings, mode]);
 
   const columns: Column<EarlyWarning>[] = [
-    { key: 'severity', header: 'Severity', accessor: (w) => SEVERITY_ORDER[w.severity], render: (w) => <StatusBadge status={w.severity} /> },
-    { key: 'rule', header: 'Alert', accessor: (w) => `${w.ruleCode} ${w.ruleName}`, render: (w) => <div><div className="font-medium text-slate-800">{w.ruleName}</div><div className="text-[11px] text-slate-400">{w.ruleCode}</div></div> },
-    { key: 'account', header: 'Account', accessor: (w) => refs.loanAccount(w.loanId), render: (w) => <Link to={loanDetailsPath(w.loanId)} className="font-semibold text-navy-700 hover:underline" onClick={(e) => e.stopPropagation()}>{refs.loanAccount(w.loanId)}</Link> },
-    { key: 'borrower', header: 'Borrower', accessor: (w) => refs.loanCustomer(w.loanId) },
-    { key: 'branch', header: 'Branch', accessor: (w) => refs.branchName(refs.loans.get(w.loanId)?.branchId) },
-    { key: 'dpd', header: 'DPD', align: 'right', accessor: (w) => refs.loans.get(w.loanId)?.dpd ?? 0 },
-    { key: 'message', header: 'Details', accessor: (w) => w.message, render: (w) => <span className="block max-w-[340px] whitespace-normal text-xs text-slate-600">{w.message}</span> },
-    { key: 'raised', header: 'Raised', accessor: (w) => w.raisedOn, render: (w) => formatDate(w.raisedOn) },
-    { key: 'status', header: 'Status', accessor: (w) => w.status, render: (w) => <div><StatusBadge status={w.status} />{w.status === 'Acknowledged' && <div className="mt-0.5 text-[10px] text-slate-400">{refs.userName(w.acknowledgedBy)}</div>}</div> },
+    { key: 'severity', header: 'Severity', width: '6.75rem', accessor: (w) => SEVERITY_ORDER[w.severity], render: (w) => <StatusBadge status={w.severity} /> },
+    { key: 'rule', header: 'Alert', width: '10rem', accessor: (w) => `${w.ruleCode} ${w.ruleName}`, render: (w) => <div className="min-w-0"><div className="truncate font-medium text-slate-800">{w.ruleName}</div><div className="truncate text-[11px] text-slate-400">{w.ruleCode}</div></div> },
+    { key: 'account', header: 'Account', width: '8.5rem', accessor: (w) => refs.loanAccount(w.loanId), render: (w) => <Link to={loanDetailsPath(w.loanId)} className="block truncate font-semibold text-navy-700 hover:underline" onClick={(e) => e.stopPropagation()}>{refs.loanAccount(w.loanId)}</Link> },
+    { key: 'borrower', header: 'Borrower', width: '10rem', accessor: (w) => refs.loanCustomer(w.loanId), render: (w) => <span className="line-clamp-2 font-medium text-slate-800">{refs.loanCustomer(w.loanId)}</span> },
+    { key: 'branch', header: 'Branch', width: '7.5rem', accessor: (w) => refs.branchName(refs.loans.get(w.loanId)?.branchId), render: (w) => <span className="line-clamp-2 text-[11px]">{refs.branchName(refs.loans.get(w.loanId)?.branchId)}</span> },
+    { key: 'dpd', header: 'DPD', width: '3.5rem', align: 'right', accessor: (w) => refs.loans.get(w.loanId)?.dpd ?? 0 },
+    { key: 'message', header: 'Details', width: '12rem', accessor: (w) => w.message, render: (w) => <span className="line-clamp-2 text-xs text-slate-600">{w.message}</span> },
+    { key: 'raised', header: 'Raised', width: '7rem', align: 'right', accessor: (w) => w.raisedOn, render: (w) => formatDate(w.raisedOn) },
+    { key: 'status', header: 'Status', width: '6.75rem', accessor: (w) => w.status, render: (w) => <div><StatusBadge status={w.status} />{w.status === 'Acknowledged' && <div className="mt-0.5 truncate text-[10px] text-slate-400">{refs.userName(w.acknowledgedBy)}</div>}</div> },
   ];
 
   const filters: FilterDef<EarlyWarning>[] = [

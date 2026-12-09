@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CalendarClock, CheckCircle2, PhoneCall, Plus } from 'lucide-react';
 import type { WriteOffFollowUp, WriteOffFollowUpMethod, WriteOffFollowUpStatus } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Section, useAct, useConfirm } from '../../components/rm/ui';
@@ -111,14 +112,16 @@ export function WriteOffFollowUpsTab() {
           <form onSubmit={handleAdd} className="space-y-3">
             <div>
               <label className="label">Write-Off Account *</label>
-              <select className="input" value={writeOffId} onChange={(e) => setWriteOffId(e.target.value)} required>
-                <option value="">Select account…</option>
-                {writeOffs.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {refs.loanAccount(w.loanId)} — {refs.loanCustomer(w.loanId)} ({w.status})
-                  </option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={writeOffId}
+                onChange={setWriteOffId}
+                placeholder="Select account…"
+                searchThreshold={0}
+                options={writeOffs.map((w) => ({
+                  value: w.id,
+                  label: `${refs.loanAccount(w.loanId)} — ${refs.loanCustomer(w.loanId)} (${w.status})`,
+                }))}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

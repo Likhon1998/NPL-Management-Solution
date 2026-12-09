@@ -27,12 +27,12 @@ const fields: FieldDef[] = [
 export function RecoveriesTab() {
   const refs = useRefs();
   const columns: Column<Recovery>[] = [
-    { key: 'date', header: 'Date', accessor: (r) => r.date, render: (r) => formatDate(r.date) },
-    { key: 'reference', header: 'Reference' },
-    { key: 'loan', header: 'Loan / borrower', accessor: (r) => refs.loanLabel(r.loanId), render: (r) => <div><div className="font-medium text-navy-800">{refs.loanAccount(r.loanId)}</div><div className="text-[11px] text-slate-500">{refs.loanCustomer(r.loanId)}</div></div> },
-    { key: 'rm', header: 'Recovery Manager', accessor: (r) => refs.rmName(r.rmId) },
-    { key: 'mode', header: 'Mode' },
-    { key: 'amount', header: 'Amount', align: 'right', accessor: (r) => r.amount, render: (r) => <span className="font-semibold text-emerald-700">{formatBDT(r.amount)}</span> },
+    { key: 'date', header: 'Date', width: '7rem', align: 'right', accessor: (r) => r.date, render: (r) => formatDate(r.date) },
+    { key: 'reference', header: 'Reference', width: '7rem', render: (r) => <span className="truncate">{r.reference}</span> },
+    { key: 'loan', header: 'Loan / borrower', width: '11rem', accessor: (r) => refs.loanLabel(r.loanId), render: (r) => <div className="min-w-0"><div className="truncate font-medium text-navy-800">{refs.loanAccount(r.loanId)}</div><div className="truncate text-[11px] text-slate-500">{refs.loanCustomer(r.loanId)}</div></div> },
+    { key: 'rm', header: 'Recovery Manager', width: '9rem', accessor: (r) => refs.rmName(r.rmId), render: (r) => <span className="line-clamp-2">{refs.rmName(r.rmId)}</span> },
+    { key: 'mode', header: 'Mode', width: '6.5rem', render: (r) => <span className="truncate text-[11px]">{r.mode}</span> },
+    { key: 'amount', header: 'Amount', width: '7.5rem', align: 'right', accessor: (r) => r.amount, render: (r) => <span className="font-semibold text-emerald-700">{formatBDT(r.amount)}</span> },
   ];
   const filters: FilterDef<Recovery>[] = [
     { key: 'rm', label: 'Recovery Manager', options: [...refs.rms.values()].map((r) => ({ value: r.id, label: r.name })), accessor: (r) => r.rmId },

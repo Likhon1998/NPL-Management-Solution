@@ -27,7 +27,7 @@ export interface PortfolioFilters {
   regionId: string;
   branchId: string;
   product: string;
-  /** Borrower segment (Corporate / SME / Retail / Cards) */
+  /** Borrower segment (Corporate / SME / Retail / Cards). Comma-separated for multi-select, e.g. "Corporate,SME". */
   borrowerType: string;
   /** Loan size band (by sanctioned limit) – see utils/loanSize */
   loanSize: string;
@@ -40,6 +40,19 @@ export const EMPTY_FILTERS: PortfolioFilters = { from: '', to: '', regionId: '',
 
 export const hasLoanFilters = (f: PortfolioFilters) => !!(f.regionId || f.branchId || f.product || f.borrowerType || f.loanSize || f.classification || f.rmId || f.dpdBucket);
 export const hasAnyFilter = (f: PortfolioFilters) => hasLoanFilters(f) || !!(f.from || f.to);
+
+/** True when filter is empty (All) or the borrower's segment is among the selected values. */
+export function matchesBorrowerFilter(filter: string, actual?: string) {
+  if (!filter) return true;
+  const selected = filter.split(',').map((s) => s.trim()).filter(Boolean);
+  if (!selected.length) return true;
+  return !!actual && selected.includes(actual);
+}
+
+export function formatBorrowerFilterLabel(filter: string) {
+  if (!filter) return 'All';
+  return filter.split(',').map((s) => s.trim()).filter(Boolean).join(' + ') || 'All';
+}
 
 export interface MonitoringData {
   loans: Loan[];
@@ -108,7 +121,7 @@ function matchesDims(c: Ctx, l: Loan, withRm = true): boolean {
   if (f.regionId && br?.regionId !== f.regionId) return false;
   if (f.branchId && l.branchId !== f.branchId) return false;
   if (f.product && l.product !== f.product) return false;
-  if (f.borrowerType && cust?.borrowerType !== f.borrowerType) return false;
+  if (!matchesBorrowerFilter(f.borrowerType, cust?.borrowerType)) return false;
   if (f.loanSize && loanSizeBand(l.sanctionAmount) !== f.loanSize) return false;
   if (withRm && f.rmId && l.rmId !== f.rmId) return false;
   return true;

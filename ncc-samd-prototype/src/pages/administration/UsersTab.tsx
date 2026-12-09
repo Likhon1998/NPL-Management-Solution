@@ -47,15 +47,15 @@ export function UsersTab() {
   const deptName = (u: User) => (u.departmentId ? departments.find((d) => d.id === u.departmentId)?.name : undefined) ?? '—';
 
   const columns: Column<User>[] = [
-    { key: 'employeeId', header: 'Account ID', accessor: (u) => displayEID(u.employeeId, bank.id), render: (u) => <span className="font-mono text-xs font-semibold text-navy-800">{displayEID(u.employeeId, bank.id)}</span> },
-    { key: 'name', header: 'User', render: (u) => <div><div className="font-medium text-slate-800">{u.name}</div><div className="text-[11px] text-slate-500">@{u.username} · {u.email}</div></div>, accessor: (u) => `${u.employeeId ?? ''} ${u.name} ${u.username} ${u.email} ${u.phone}` },
-    { key: 'phone', header: 'Phone', accessor: (u) => u.phone },
-    { key: 'role', header: 'Role', accessor: (u) => roles.find((r) => r.id === u.roleId)?.name ?? '' },
-    { key: 'branch', header: 'Branch', accessor: (u) => refs.branchName(u.branchId) },
-    { key: 'region', header: 'Region', accessor: (u) => regionName(u) },
-    { key: 'department', header: 'Department', accessor: (u) => deptName(u) },
-    { key: 'lastLoginAt', header: 'Last login', accessor: (u) => u.lastLoginAt, render: (u) => formatDateTime(u.lastLoginAt) },
-    { key: 'status', header: 'Status', render: (u) => <StatusBadge status={u.status} /> },
+    { key: 'employeeId', header: 'Account ID', width: '7rem', accessor: (u) => displayEID(u.employeeId, bank.id), render: (u) => <span className="truncate font-mono text-xs font-semibold text-navy-800">{displayEID(u.employeeId, bank.id)}</span> },
+    { key: 'name', header: 'User', width: '11rem', render: (u) => <div className="min-w-0"><div className="truncate font-medium text-slate-800">{u.name}</div><div className="truncate text-[11px] text-slate-500">@{u.username} · {u.email}</div></div>, accessor: (u) => `${u.employeeId ?? ''} ${u.name} ${u.username} ${u.email} ${u.phone}` },
+    { key: 'phone', header: 'Phone', width: '7rem', accessor: (u) => u.phone, render: (u) => <span className="truncate tabular-nums">{u.phone}</span> },
+    { key: 'role', header: 'Role', width: '8rem', accessor: (u) => roles.find((r) => r.id === u.roleId)?.name ?? '', render: (u) => <span className="line-clamp-2 text-[11px]">{roles.find((r) => r.id === u.roleId)?.name ?? ''}</span> },
+    { key: 'branch', header: 'Branch', width: '7.5rem', accessor: (u) => refs.branchName(u.branchId), render: (u) => <span className="line-clamp-2 text-[11px]">{refs.branchName(u.branchId)}</span> },
+    { key: 'region', header: 'Region', width: '7.5rem', accessor: (u) => regionName(u), render: (u) => <span className="truncate text-[11px]">{regionName(u)}</span> },
+    { key: 'department', header: 'Department', width: '8rem', accessor: (u) => deptName(u), render: (u) => <span className="line-clamp-2 text-[11px]">{deptName(u)}</span> },
+    { key: 'lastLoginAt', header: 'Last login', width: '9rem', align: 'right', accessor: (u) => u.lastLoginAt, render: (u) => formatDateTime(u.lastLoginAt) },
+    { key: 'status', header: 'Status', width: '6.75rem', render: (u) => <StatusBadge status={u.status} /> },
   ];
   const filters: FilterDef<User>[] = [
     { key: 'role', label: 'Role', options: roles.map((r) => ({ value: r.id, label: r.name })), accessor: (u) => u.roleId },

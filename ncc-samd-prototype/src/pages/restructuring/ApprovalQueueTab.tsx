@@ -212,7 +212,7 @@ export function ApprovalQueueTab({ onOpenMemo }: { onOpenMemo: (id: string) => v
         searchText={(r) => `${r.id} ${r.type} ${r.memoRef ?? ''} ${refs.loanAccount(r.loanId)} ${refs.loanCustomer(r.loanId)} ${r.approvalRemarks ?? ''}`}
         onRowClick={(r) => setInspecting(r)}
         actions={(r) => (
-          <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+          <div className="flex flex-wrap justify-end gap-1" onClick={(e) => e.stopPropagation()}>
             {r.status === 'Draft' && canPropose && (
               <button className="btn btn-secondary btn-sm" onClick={() => void handleSubmit(r)}>
                 <Send size={13} /> Submit
@@ -243,6 +243,7 @@ export function ApprovalQueueTab({ onOpenMemo }: { onOpenMemo: (id: string) => v
             </button>
           </div>
         )}
+        actionsWidth="16rem"
       />
 
       {/* Side-by-side comparison modal */}

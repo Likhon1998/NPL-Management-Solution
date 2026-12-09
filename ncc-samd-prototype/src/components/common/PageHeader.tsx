@@ -11,33 +11,44 @@ export const HeaderSlotContext = createContext<HTMLElement | null>(null);
 
 interface PageHeaderProps {
   title: string;
-  description?: string;
+  description?: ReactNode;
   icon?: LucideIcon;
   badge?: string;
+  /** Optional status / chips shown beside the title (never crushed by action buttons). */
+  titleExtra?: ReactNode;
   actions?: ReactNode;
   className?: string;
   sectionSlotRef?: (el: HTMLDivElement | null) => void;
 }
 
-export function PageHeader({ title, description, icon: Icon, badge, actions, className, sectionSlotRef }: PageHeaderProps) {
+/**
+ * Page title block. Title stays full-width and never-crushable; actions wrap on their
+ * own row so long button strips (loan details, etc.) cannot squeeze the heading.
+ */
+export function PageHeader({ title, description, icon: Icon, badge, titleExtra, actions, className, sectionSlotRef }: PageHeaderProps) {
   return (
-    <div className={cn('mb-5 flex items-start justify-between gap-3', className)}>
+    <div className={cn('mb-5 space-y-3.5', className)}>
       <div className="flex min-w-0 items-start gap-3">
         {Icon && (
           <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-[5px] bg-navy-700 text-white shadow-sm">
             <Icon size={20} />
           </div>
         )}
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="ncc-heading text-[20px] leading-tight">{title}</h1>
-            {badge && <span className="rounded-[5px] bg-ncc-button px-1.5 py-0.5 text-[11px] font-bold text-white">{badge}</span>}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+            <h1 className="ncc-heading max-w-full text-[20px] leading-tight">{title}</h1>
+            {badge && <span className="shrink-0 rounded-[5px] bg-ncc-button px-1.5 py-0.5 text-[11px] font-bold text-white">{badge}</span>}
+            {titleExtra}
           </div>
-          {description && <p className="mt-1.5 max-w-3xl text-[13px] text-slate-500">{description}</p>}
+          {description && (
+            typeof description === 'string'
+              ? <p className="mt-2 text-[13px] leading-relaxed text-slate-500">{description}</p>
+              : <div className="mt-2 text-[13px] leading-relaxed text-slate-500">{description}</div>
+          )}
         </div>
       </div>
       {(actions || sectionSlotRef) && (
-        <div className="ml-auto flex shrink-0 flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {actions}
           {sectionSlotRef && <div ref={sectionSlotRef} className="flex items-center" />}
         </div>
@@ -84,7 +95,9 @@ export function ModulePage({ moduleKey, actions, children }: { moduleKey: string
   return (
     <div>
       {/* page actions join the Section dropdown in the breadcrumb line (slot provided by AppLayout) */}
-      {actions && (sectionSlot ? createPortal(actions, sectionSlot) : <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div>)}
+      {actions && (sectionSlot
+        ? createPortal(<div className="flex flex-wrap items-center justify-end gap-2">{actions}</div>, sectionSlot)
+        : <div className="mb-4 flex flex-wrap items-center justify-end gap-2">{actions}</div>)}
       {children}
     </div>
   );

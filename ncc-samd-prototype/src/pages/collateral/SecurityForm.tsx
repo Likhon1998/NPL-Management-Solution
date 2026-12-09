@@ -3,6 +3,7 @@ import type { Collateral } from '../../types';
 import { useCollection } from '../../hooks/useData';
 import { getParamNumber } from '../../services/derived';
 import { createSecurity, updateSecurity, type SecurityInput } from '../../services/collateralOps';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { useAct } from '../../components/rm/ui';
 import { addDays, addMonths, todayISO } from '../../utils/format';
 
@@ -181,17 +182,17 @@ export function SecurityForm({
           <h3 className="section-title">Loan, Customer &amp; Security Details</h3>
           <div>
             <label className="label">Loan Account *</label>
-            <select className="input" value={loanId} onChange={(e) => handleLoanChange(e.target.value)} disabled={!!existing} required>
-              <option value="">Select loan account…</option>
-              {loans.map((l) => {
+            <SearchableSelect
+              value={loanId}
+              onChange={handleLoanChange}
+              disabled={!!existing}
+              placeholder="Select loan account…"
+              searchThreshold={0}
+              options={loans.map((l) => {
                 const c = custMap.get(l.customerId);
-                return (
-                  <option key={l.id} value={l.id}>
-                    {l.accountNo} — {c?.name ?? ''} ({c?.cif ?? '—'})
-                  </option>
-                );
+                return { value: l.id, label: `${l.accountNo} — ${c?.name ?? ''} (${c?.cif ?? '—'})` };
               })}
-            </select>
+            />
           </div>
           {selectedCust && (
             <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600 flex flex-wrap gap-x-6 gap-y-1">
@@ -204,15 +205,23 @@ export function SecurityForm({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="label">Security Type *</label>
-              <select className="input" value={type} onChange={(e) => handleTypeChange(e.target.value)} required>
-                {typeOptions.map((t) => <option key={t} value={t}>{t}</option>)}
-              </select>
+              <SearchableSelect
+                value={type}
+                onChange={handleTypeChange}
+                allowEmpty={false}
+                options={typeOptions.map((t) => ({ value: t, label: t }))}
+                placeholder="Security type"
+              />
             </div>
             <div>
               <label className="label">Mortgage / Charge Type *</label>
-              <select className="input" value={mortgageType} onChange={(e) => setMortgageType(e.target.value)} required>
-                {MORTGAGE_TYPES.map((m) => <option key={m} value={m}>{m}</option>)}
-              </select>
+              <SearchableSelect
+                value={mortgageType}
+                onChange={setMortgageType}
+                allowEmpty={false}
+                options={MORTGAGE_TYPES.map((m) => ({ value: m, label: m }))}
+                placeholder="Mortgage type"
+              />
             </div>
           </div>
 
@@ -279,10 +288,12 @@ export function SecurityForm({
             </div>
             <div>
               <label className="label">Valuation Vendor *</label>
-              <select className="input" value={valuer} onChange={(e) => setValuer(e.target.value)} required>
-                <option value="">Select valuation vendor…</option>
-                {vendorOptions.map((v) => <option key={v} value={v}>{v}</option>)}
-              </select>
+              <SearchableSelect
+                value={valuer}
+                onChange={setValuer}
+                placeholder="Select valuation vendor…"
+                options={vendorOptions.map((v) => ({ value: v, label: v }))}
+              />
             </div>
           </div>
 
@@ -295,10 +306,12 @@ export function SecurityForm({
               </div>
               <div>
                 <label className="label">Insurance Company</label>
-                <select className="input" value={insuranceCompany} onChange={(e) => setInsuranceCompany(e.target.value)}>
-                  <option value="">Not insured / none</option>
-                  {insurerOptions.map((ins) => <option key={ins} value={ins}>{ins}</option>)}
-                </select>
+                <SearchableSelect
+                  value={insuranceCompany}
+                  onChange={setInsuranceCompany}
+                  placeholder="Not insured / none"
+                  options={insurerOptions.map((ins) => ({ value: ins, label: ins }))}
+                />
               </div>
               <div>
                 <label className="label">Policy Issue Date</label>

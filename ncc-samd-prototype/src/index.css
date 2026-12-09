@@ -203,12 +203,23 @@ html[data-bank='nrb'] .app-scroll {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    vertical-align: bottom;
+    vertical-align: middle;
   }
   .td {
     @apply border-b border-slate-100 px-2 py-1.5 text-[12px] leading-snug text-slate-700;
     overflow: hidden;
-    vertical-align: top;
+    vertical-align: middle;
+  }
+  .data-grid .data-cell {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .data-grid .data-cell-text {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .section-title {
     @apply text-sm font-bold text-navy-900;
@@ -228,7 +239,7 @@ html[data-bank='nrb'] .app-scroll {
   }
   /* NCC website section heading: blue uppercase text over a short red rule */
   .ncc-heading {
-    @apply inline-block border-b-2 border-red-600 pb-1 font-bold uppercase text-navy-700;
+    @apply inline-block max-w-full border-b-2 border-red-600 pb-1 font-bold uppercase text-navy-700;
     border-bottom-left-radius: 8px;
     border-bottom-right-radius: 8px;
   }
@@ -587,6 +598,96 @@ button:focus-visible {
 select {
   accent-color: #004e87;
 }
+/* Compact portfolio filter toolbar — vertically centered text */
+.portfolio-filter-bar .input,
+.portfolio-filter-bar .portfolio-filter-ctl {
+  box-sizing: border-box;
+  height: 2rem;
+  min-height: 2rem;
+  border-radius: 0.375rem;
+  padding: 0 0.625rem;
+  font-size: 12px;
+  line-height: 1.25;
+  display: inline-flex;
+  align-items: center;
+}
+.portfolio-filter-bar select.portfolio-filter-ctl {
+  display: block;
+  line-height: 2rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  padding-right: 1.75rem;
+}
+.portfolio-filter-bar input[type='date'].portfolio-filter-ctl {
+  display: inline-flex;
+  align-items: center;
+  line-height: normal;
+  padding-inline: 0.5rem;
+}
+
+/* Multi-select filter — matches base-select picker chrome used by Region/Product/etc. */
+.portfolio-ms-trigger {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.35rem;
+  cursor: pointer;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, #64748b 50%), linear-gradient(135deg, #64748b 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  padding-right: 1.5rem !important;
+}
+.portfolio-ms-trigger.is-open {
+  background-image: linear-gradient(45deg, #64748b 50%, transparent 50%), linear-gradient(135deg, transparent 50%, #64748b 50%);
+  background-position: calc(100% - 9px) 50%, calc(100% - 14px) 50%;
+}
+.portfolio-ms-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 40;
+  margin-top: 2px;
+  min-width: 100%;
+  max-height: min(22rem, 60vh);
+  overflow-y: auto;
+  border: 2px solid #004e87;
+  border-radius: 0;
+  padding: 0;
+  background: linear-gradient(#0c4da2 1%, #001526 100%);
+  color: #fff;
+  box-shadow: 0 12px 28px rgba(1, 23, 42, 0.35);
+}
+.portfolio-ms-option {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding: 6px 12px;
+  font-size: 13px;
+  text-align: left;
+  color: #fff;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #083d80;
+  cursor: pointer;
+}
+.portfolio-ms-option:last-child {
+  border-bottom: 0;
+}
+.portfolio-ms-option:hover,
+.portfolio-ms-option:focus-visible {
+  background: #adc9ea;
+  color: #000;
+  outline: none;
+}
+.portfolio-ms-option.is-selected {
+  background: #adc9ea;
+  color: #000;
+}
+
 @supports (appearance: base-select) {
   select:not([multiple]):not([size]),
   select:not([multiple]):not([size])::picker(select) {
@@ -997,6 +1098,28 @@ html[data-bank='nrb'] .bank-toggle button[aria-pressed='true'] {
     background: #e31937;
     color: #fff;
   }
+}
+html[data-bank='nrb'] .portfolio-ms-menu {
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  border-radius: 0 0 4px 4px;
+  background: #012e58;
+  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.175);
+  padding: 5px 0;
+}
+html[data-bank='nrb'] .portfolio-ms-option {
+  font-weight: 700;
+  font-size: 13.333px;
+  padding: 7px 20px;
+  border-bottom: 0;
+}
+html[data-bank='nrb'] .portfolio-ms-option:hover,
+html[data-bank='nrb'] .portfolio-ms-option:focus-visible {
+  background: #0b4d80;
+  color: #fff;
+}
+html[data-bank='nrb'] .portfolio-ms-option.is-selected {
+  background: #e31937;
+  color: #fff;
 }
 
 /*

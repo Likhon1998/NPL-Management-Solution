@@ -12,6 +12,7 @@ import { formatSize, readFileAsDraft, type AttachmentDraft } from '../../utils/f
 import { ATTACHMENT_BUDGET_CHARS, attachmentBudgetUsed, removeAttachment } from '../../services/rmOps';
 import { applyRmDataScope, filterLoans, filterRms } from '../../services/dataScope';
 import { EMPTY_RM_FILTERS, type RmData, type RmFilters } from '../../services/rmEngine';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { cn } from '../../utils/cn';
 
 /** Every collection the RM engine reads, subscribed so pages re-render on any change. Scoped for RM / Supervisor personas. */
@@ -164,22 +165,25 @@ export function LoanPicker({ value, onChange, label = 'Loan account', required, 
   const loansRaw = useCollection('loans');
   const loans = useMemo(() => filterLoans(loansRaw, scope), [loansRaw, scope]);
   const refs = useRefs();
-  const [q, setQ] = useState('');
-  const term = q.trim().toLowerCase();
-  const pool = loans.filter((l) => !onlyLive || l.status === 'Active' || l.status === 'Rescheduled' || l.status === 'In Litigation');
-  const matches = pool.filter((l) => !term || l.accountNo.toLowerCase().includes(term) || refs.loanCustomer(l.id).toLowerCase().includes(term));
-  const shown = matches.slice(0, 80);
-  const selected = value ? loans.find((l) => l.id === value) : undefined;
-  const options = selected && !shown.some((l) => l.id === selected.id) ? [selected, ...shown] : shown;
+  const pool = useMemo(
+    () => loans.filter((l) => !onlyLive || l.status === 'Active' || l.status === 'Rescheduled' || l.status === 'In Litigation'),
+    [loans, onlyLive],
+  );
+  const options = useMemo(
+    () => pool.map((l) => ({ value: l.id, label: `${l.accountNo} – ${refs.loanCustomer(l.id)} · DPD ${l.dpd}` })),
+    [pool, refs],
+  );
   return (
     <div>
       <label className="label">{label}{required && <span className="text-red-500"> *</span>}</label>
-      <input className="input mb-1.5" placeholder="Search by account no. or borrower name…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search loans" />
-      <select className="input" value={value} onChange={(e) => onChange(e.target.value)} aria-label={label}>
-        <option value="">{matches.length ? `Select a loan (${matches.length} match${matches.length === 1 ? '' : 'es'})…` : 'No loan matches'}</option>
-        {options.map((l) => <option key={l.id} value={l.id}>{l.accountNo} – {refs.loanCustomer(l.id)} · DPD {l.dpd}</option>)}
-      </select>
-      {matches.length > shown.length && <p className="mt-1 text-[11px] text-slate-500">Showing the first {shown.length} – type to narrow the list.</p>}
+      <SearchableSelect
+        aria-label={label}
+        value={value}
+        onChange={onChange}
+        options={options}
+        placeholder={options.length ? `Select a loan (${options.length})…` : 'No loan matches'}
+        searchThreshold={0}
+      />
     </div>
   );
 }
@@ -243,30 +247,48 @@ export function RmFilterBar({ value: f, onChange, windowLabel }: { value: RmFilt
       <div className="flex flex-wrap items-center gap-2">
         {!lockRm && (
           <>
-            <select aria-label="Region" className="input w-auto py-1.5 text-xs" value={f.regionId} onChange={(e) => set({ regionId: e.target.value, branchId: '', rmId: '' })}>
-              <option value="">Region: All</option>
-              {regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
-            <select aria-label="Branch" className="input w-auto max-w-[200px] py-1.5 text-xs" value={f.branchId} onChange={(e) => set({ branchId: e.target.value, rmId: '' })}>
-              <option value="">Branch: All</option>
-              {branches.filter((b) => !f.regionId || b.regionId === f.regionId).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
-            <select aria-label="Supervisor" className="input w-auto max-w-[200px] py-1.5 text-xs" value={f.supervisorId} onChange={(e) => set({ supervisorId: e.target.value, rmId: '' })}>
-              <option value="">Supervisor: All</option>
-              {supervisors.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
-            </select>
+            <SearchableSelect
+              aria-label="Region"
+              size="sm"
+              className="w-auto"
+              value={f.regionId}
+              placeholder="Region: All"
+              options={regions.map((r) => ({ value: r.id, label: r.name }))}
+              onChange={(regionId) => set({ regionId, branchId: '', rmId: '' })}
+            />
+            <SearchableSelect
+              aria-label="Branch"
+              size="sm"
+              className="w-auto max-w-[200px]"
+              value={f.branchId}
+              placeholder="Branch: All"
+              options={branches.filter((b) => !f.regionId || b.regionId === f.regionId).map((b) => ({ value: b.id, label: b.name }))}
+              onChange={(branchId) => set({ branchId, rmId: '' })}
+            />
+            <SearchableSelect
+              aria-label="Supervisor"
+              size="sm"
+              className="w-auto max-w-[200px]"
+              value={f.supervisorId}
+              placeholder="Supervisor: All"
+              options={supervisors.map((u) => ({ value: u.id, label: u.name }))}
+              onChange={(supervisorId) => set({ supervisorId, rmId: '' })}
+            />
           </>
         )}
-        <select
+        <SearchableSelect
           aria-label="Recovery Manager"
-          className="input w-auto max-w-[220px] py-1.5 text-xs"
+          size="sm"
+          className="w-auto max-w-[220px]"
           value={lockRm ? (scope.selfRmId ?? f.rmId) : f.rmId}
           disabled={lockRm}
-          onChange={(e) => set({ rmId: e.target.value })}
-        >
-          {!lockRm && <option value="">Recovery Manager: All</option>}
-          {rms.filter((r) => (!f.regionId || r.regionId === f.regionId) && (!f.branchId || r.branchId === f.branchId) && (!f.supervisorId || r.supervisorId === f.supervisorId)).map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-        </select>
+          allowEmpty={!lockRm}
+          placeholder={lockRm ? 'Recovery Manager' : 'Recovery Manager: All'}
+          options={rms
+            .filter((r) => (!f.regionId || r.regionId === f.regionId) && (!f.branchId || r.branchId === f.branchId) && (!f.supervisorId || r.supervisorId === f.supervisorId))
+            .map((r) => ({ value: r.id, label: r.name }))}
+          onChange={(rmId) => set({ rmId })}
+        />
         {dirty && !lockRm && (
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange({ ...EMPTY_RM_FILTERS })}>
             <Filter size={13} /> Reset filters

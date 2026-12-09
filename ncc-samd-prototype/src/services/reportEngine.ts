@@ -21,7 +21,7 @@ import { getParamNumber, getProvisionRate, isLiveLoan } from './derived';
 import { AGEING_BUCKETS, ageingBucket, CLASSIFICATIONS } from '../utils/classification';
 import { addDays, addMonths, daysBetween, formatBDT, formatDate, monthKey, monthLabel, todayISO } from '../utils/format';
 import { loanSizeBand } from '../utils/loanSize';
-import { stockAsOf, type MonitoringData, type PortfolioFilters } from './monitoring';
+import { formatBorrowerFilterLabel, matchesBorrowerFilter, stockAsOf, type MonitoringData, type PortfolioFilters } from './monitoring';
 
 /* ------------------------------------------------------------------ */
 /* Catalog                                                             */
@@ -175,7 +175,7 @@ function makeCtx(p: ReportParams, today: string): Ctx {
     if (p.regionId && regionOfBranch(l.branchId) !== p.regionId) return false;
     if (p.branchId && l.branchId !== p.branchId) return false;
     if (p.product && l.product !== p.product) return false;
-    if (p.borrowerType && cu?.borrowerType !== p.borrowerType) return false;
+    if (!matchesBorrowerFilter(p.borrowerType ?? '', cu?.borrowerType)) return false;
     if (p.loanSize && loanSizeBand(l.sanctionAmount) !== p.loanSize) return false;
     if (p.rmId && l.rmId !== p.rmId) return false;
     return true;
@@ -185,7 +185,7 @@ function makeCtx(p: ReportParams, today: string): Ctx {
   if (p.regionId) bits.push(`Region: ${regions.get(p.regionId)?.name ?? p.regionId}`);
   if (p.branchId) bits.push(`Branch: ${branchMap.get(p.branchId)?.name ?? p.branchId}`);
   if (p.product) bits.push(`Product: ${p.product}`);
-  if (p.borrowerType) bits.push(`Segment: ${p.borrowerType}`);
+  if (p.borrowerType) bits.push(`Segment: ${formatBorrowerFilterLabel(p.borrowerType)}`);
   if (p.loanSize) bits.push(`Loan size: ${p.loanSize}`);
   if (p.classification) bits.push(`Class: ${p.classification}`);
   if (p.dpdBucket) bits.push(`DPD: ${p.dpdBucket}`);

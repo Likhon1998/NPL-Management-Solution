@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Calculator, Download } from 'lucide-react';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { Section } from '../../components/rm/ui';
 import { MiniTable } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
@@ -57,14 +58,15 @@ export function WriteOffCalculatorTab() {
           <div className="space-y-3">
             <div>
               <label className="label">Prefill from Write-Off Account (optional)</label>
-              <select className="input" value={selectedWoId} onChange={(e) => handlePrefill(e.target.value)}>
-                <option value="">Custom amount…</option>
-                {writeOffs.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {refs.loanAccount(w.loanId)} — {refs.loanCustomer(w.loanId)} ({w.status})
-                  </option>
-                ))}
-              </select>
+              <SearchableSelect
+                value={selectedWoId}
+                onChange={handlePrefill}
+                placeholder="Custom amount…"
+                options={writeOffs.map((w) => ({
+                  value: w.id,
+                  label: `${refs.loanAccount(w.loanId)} — ${refs.loanCustomer(w.loanId)} (${w.status})`,
+                }))}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-3">

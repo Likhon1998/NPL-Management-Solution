@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Ban, CheckCheck, FilePlus2, Send, Sparkles } from 'lucide-react';
 import type { GraceInterestTreatment, ProposalType, Restructuring } from '../../types';
 import { Banner, KV, Section, useAct } from '../../components/rm/ui';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { getParamNumber, isLiveLoan } from '../../services/derived';
@@ -217,23 +218,17 @@ export function ProposalForm({ defaultType, lockType = true, existing, onSaved, 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <div className="sm:col-span-2">
                 <label className="label">Loan Account *</label>
-                <select
-                  className="input"
+                <SearchableSelect
                   value={loanId}
                   disabled={!!existing}
-                  onChange={(e) => handleLoanChange(e.target.value)}
-                >
-                  <option value="">Select a live loan account…</option>
-                  {liveLoans.map((l) => (
-                    <option
-                      key={l.id}
-                      value={l.id}
-                      title={`${refs.loanLabel(l.id)} · ${l.classification} · ${l.dpd} DPD (${formatBDT(l.outstanding)})`}
-                    >
-                      {refs.loanLabel(l.id)} · {l.classification} · {l.dpd} DPD
-                    </option>
-                  ))}
-                </select>
+                  onChange={handleLoanChange}
+                  placeholder="Select a live loan account…"
+                  searchThreshold={0}
+                  options={liveLoans.map((l) => ({
+                    value: l.id,
+                    label: `${refs.loanLabel(l.id)} · ${l.classification} · ${l.dpd} DPD`,
+                  }))}
+                />
               </div>
 
               <div>
@@ -259,14 +254,16 @@ export function ProposalForm({ defaultType, lockType = true, existing, onSaved, 
 
               <div className="sm:col-span-3">
                 <label className="label">Reschedule &amp; Memo Template (Module 12)</label>
-                <select className="input" value={templateId} onChange={(e) => applyTemplate(e.target.value)}>
-                  <option value="">Custom terms (or select a configured template to pre-fill…)</option>
-                  {matchingTemplates.map((t) => (
-                    <option key={t.id} value={t.id}>
-                      {t.name} — DP {t.minDownPaymentPct}% · {t.defaultInterestRate}% p.a. · {t.defaultTenureMonths}m · Grace {t.defaultGraceMonths}m
-                    </option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  value={templateId}
+                  onChange={applyTemplate}
+                  placeholder="Custom terms (or select a configured template to pre-fill…)"
+                  searchThreshold={0}
+                  options={matchingTemplates.map((t) => ({
+                    value: t.id,
+                    label: `${t.name} — DP ${t.minDownPaymentPct}% · ${t.defaultInterestRate}% p.a. · ${t.defaultTenureMonths}m · Grace ${t.defaultGraceMonths}m`,
+                  }))}
+                />
               </div>
 
               <div className="sm:col-span-3 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs">

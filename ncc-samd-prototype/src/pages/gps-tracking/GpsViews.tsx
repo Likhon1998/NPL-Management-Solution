@@ -9,6 +9,7 @@ import {
   UserCheck,
 } from 'lucide-react';
 import type { Branch, Customer, GpsLog, Loan, RecoveryManager, Region, Visit } from '../../types';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { BarChartCard } from '../../components/charts/Charts';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
@@ -327,9 +328,17 @@ export function HistoricalVisitTrackingPanel({
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-500">Recovery Manager</label>
-            <select className="input h-9 min-w-[230px]" value={rmId} onChange={(e) => setRmId(e.target.value)}>
-              {rms.map((r) => <option key={r.id} value={r.id}>{r.name} ({lookups.branchById.get(r.branchId)?.name})</option>)}
-            </select>
+            <SearchableSelect
+              className="h-9 min-w-[230px]"
+              allowEmpty={false}
+              value={rmId}
+              onChange={setRmId}
+              options={rms.map((r) => ({
+                value: r.id,
+                label: `${r.name} (${lookups.branchById.get(r.branchId)?.name})`,
+              }))}
+              placeholder="Recovery Manager"
+            />
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-500">From Date</label>
@@ -457,16 +466,30 @@ export function GeofencingValidationPanel({
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-500">RM</label>
-            <select className="input h-9" value={simRmId} onChange={(e) => { setSimRmId(e.target.value); setSimLoanId(''); }}>
-              {rms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
+            <SearchableSelect
+              className="h-9"
+              allowEmpty={false}
+              value={simRmId}
+              onChange={(id) => {
+                setSimRmId(id);
+                setSimLoanId('');
+              }}
+              options={rms.map((r) => ({ value: r.id, label: r.name }))}
+              placeholder="RM"
+            />
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-500">Target Account</label>
-            <select className="input h-9 min-w-[200px]" value={simLoanId} onChange={(e) => setSimLoanId(e.target.value)}>
-              <option value="">First assigned overdue loan</option>
-              {rmLoans.map((l) => <option key={l.id} value={l.id}>{l.accountNo} ({lookups.custById.get(l.customerId)?.name})</option>)}
-            </select>
+            <SearchableSelect
+              className="h-9 min-w-[200px]"
+              value={simLoanId}
+              onChange={setSimLoanId}
+              placeholder="First assigned overdue loan"
+              options={rmLoans.map((l) => ({
+                value: l.id,
+                label: `${l.accountNo} (${lookups.custById.get(l.customerId)?.name})`,
+              }))}
+            />
           </div>
           <button className="btn btn-secondary text-xs" onClick={() => simulateValidation(false)}>
             <ShieldCheck size={14} className="text-emerald-600" /> Simulate Valid Check-in
@@ -711,24 +734,36 @@ export function LiveRmDashboardPanel({
         <div className="flex flex-wrap items-end gap-3">
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-500">Region</label>
-            <select className="input h-9" value={regionId} onChange={(e) => { setRegionId(e.target.value); setBranchId(''); }}>
-              <option value="">All Regions</option>
-              {regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
+            <SearchableSelect
+              className="h-9"
+              value={regionId}
+              onChange={(id) => {
+                setRegionId(id);
+                setBranchId('');
+              }}
+              placeholder="All Regions"
+              options={regions.map((r) => ({ value: r.id, label: r.name }))}
+            />
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-500">Branch</label>
-            <select className="input h-9" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
-              <option value="">All Branches</option>
-              {filteredBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-            </select>
+            <SearchableSelect
+              className="h-9"
+              value={branchId}
+              onChange={setBranchId}
+              placeholder="All Branches"
+              options={filteredBranches.map((b) => ({ value: b.id, label: b.name }))}
+            />
           </div>
           <div>
             <label className="mb-1 block text-[11px] font-medium text-slate-500">RM</label>
-            <select className="input h-9" value={rmFilterId} onChange={(e) => setRmFilterId(e.target.value)}>
-              <option value="">All RMs ({rms.length})</option>
-              {rms.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-            </select>
+            <SearchableSelect
+              className="h-9"
+              value={rmFilterId}
+              onChange={setRmFilterId}
+              placeholder={`All RMs (${rms.length})`}
+              options={rms.map((r) => ({ value: r.id, label: r.name }))}
+            />
           </div>
         </div>
 
@@ -814,12 +849,14 @@ export function LiveRmDashboardPanel({
                   </div>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select className="input h-8 max-w-[180px] text-xs" value={simLoanId} onChange={(e) => setSimLoanId(e.target.value)}>
-                    <option value="">Branch Check-in</option>
-                    {assignedLoans.slice(0, 12).map((l) => (
-                      <option key={l.id} value={l.id}>{l.accountNo}</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    size="sm"
+                    className="h-8 max-w-[180px]"
+                    value={simLoanId}
+                    onChange={setSimLoanId}
+                    placeholder="Branch Check-in"
+                    options={assignedLoans.slice(0, 12).map((l) => ({ value: l.id, label: l.accountNo }))}
+                  />
                   <button className="btn btn-secondary px-2.5 py-1 text-xs" onClick={ping}>
                     <Navigation size={13} /> Simulate GPS Ping
                   </button>

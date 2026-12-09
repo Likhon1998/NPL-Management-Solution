@@ -2,10 +2,12 @@
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Filter } from 'lucide-react';
 import type { Option } from '../../types';
 import { SearchInput } from '../common/SearchInput';
+import { SearchableSelect } from '../common/SearchableSelect';
 import { DateRangeFilter, inRange, type DateRange } from '../common/DateRangeFilter';
 import { ExportMenu } from '../common/ExportMenu';
 import { EmptyState } from '../common/States';
 import { cn } from '../../utils/cn';
+import { inferColumnAlign, inferColumnWidth } from './columnPresets';
 
 export interface Column<T> {
   key: string;
@@ -19,6 +21,14 @@ export interface Column<T> {
   exportable?: boolean;
   /** Optional CSS width for table-fixed layout (e.g. '8%', '6.5rem') */
   width?: string;
+}
+
+function resolveColumn<T>(c: Column<T>): Column<T> {
+  return {
+    ...c,
+    width: c.width ?? inferColumnWidth(c.header, c.key),
+    align: c.align ?? inferColumnAlign(c.header, c.key),
+  };
 }
 
 export interface FilterDef<T> {
@@ -108,7 +118,8 @@ export function DataTable<T extends { id: string }>({
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(defaultSort ?? null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
-  const minTableWidth = tableMinWidthPx(columns, !!actions, actionsWidth);
+  const columnsResolved = useMemo(() => columns.map(resolveColumn), [columns]);
+  const minTableWidth = tableMinWidthPx(columnsResolved, !!actions, actionsWidth);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -119,16 +130,16 @@ export function DataTable<T extends { id: string }>({
       }
       if (dateFilter && !inRange(dateFilter.accessor(row), range)) return false;
       if (q) {
-        const hay = (searchText ? searchText(row) : columns.map((c) => String(valueOf(c, row) ?? '')).join(' ')).toLowerCase();
+        const hay = (searchText ? searchText(row) : columnsResolved.map((c) => String(valueOf(c, row) ?? '')).join(' ')).toLowerCase();
         if (!hay.includes(q) && (searchText || !row.id.toLowerCase().includes(q))) return false;
       }
       return true;
     });
-  }, [data, columns, filters, filterValues, range, query, dateFilter, searchText]);
+  }, [data, columnsResolved, filters, filterValues, range, query, dateFilter, searchText]);
 
   const sorted = useMemo(() => {
     if (!sort) return filtered;
-    const col = columns.find((c) => c.key === sort.key);
+    const col = columnsResolved.find((c) => c.key === sort.key);
     if (!col) return filtered;
     const dir = sort.dir === 'asc' ? 1 : -1;
     return [...filtered].sort((a, b) => {
@@ -140,7 +151,7 @@ export function DataTable<T extends { id: string }>({
       if (typeof va === 'number' && typeof vb === 'number') return (va - vb) * dir;
       return String(va).localeCompare(String(vb), undefined, { numeric: true, sensitivity: 'base' }) * dir;
     });
-  }, [filtered, sort, columns]);
+  }, [filtered, sort, columnsResolved]);
 
   const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
   const safePage = Math.min(page, totalPages);
@@ -159,7 +170,7 @@ export function DataTable<T extends { id: string }>({
     setPage(1);
   };
 
-  const exportCols = columns.filter((c) => c.exportable !== false).map((c) => ({ header: c.header, value: (r: T) => valueOf(c, r) as string | number | boolean | null | undefined }));
+  const exportCols = columnsResolved.filter((c) => c.exportable !== false).map((c) => ({ header: c.header, value: (r: T) => valueOf(c, r) as string | number | boolean | null | undefined }));
 
   return (
     <div className="card overflow-hidden">
@@ -168,23 +179,19 @@ export function DataTable<T extends { id: string }>({
         <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 px-3 py-2.5">
           <SearchInput value={query} onChange={(v) => { setQuery(v); setPage(1); }} placeholder={searchPlaceholder} className="w-full min-w-[12rem] max-w-xs sm:w-64" />
           {filters.map((f) => (
-            <select
+            <SearchableSelect
               key={f.key}
               aria-label={f.label}
-              className="input w-auto max-w-[min(100%,190px)] shrink py-1.5 text-xs"
+              size="sm"
+              className="w-auto max-w-[min(100%,190px)] shrink"
               value={filterValues[f.key] ?? ''}
-              onChange={(e) => {
-                setFilterValues((p) => ({ ...p, [f.key]: e.target.value }));
+              placeholder={`${f.label}: All`}
+              options={f.options}
+              onChange={(v) => {
+                setFilterValues((p) => ({ ...p, [f.key]: v }));
                 setPage(1);
               }}
-            >
-              <option value="">{f.label}: All</option>
-              {f.options.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            />
           ))}
           {dateFilter && <DateRangeFilter label={dateFilter.label} value={range} onChange={(r) => { setRange(r); setPage(1); }} />}
           {hasActiveFilters && (
@@ -200,23 +207,23 @@ export function DataTable<T extends { id: string }>({
       )}
 
       <div className="overflow-x-auto">
-        <table className="w-full table-fixed border-collapse" style={{ minWidth: Math.max(minTableWidth, 640) }}>
+        <table className="data-grid w-full table-fixed border-collapse" style={{ minWidth: Math.max(minTableWidth, 640) }}>
           <colgroup>
-            {columns.map((c) => (
+            {columnsResolved.map((c) => (
               <col key={c.key} style={c.width ? { width: c.width } : undefined} />
             ))}
             {actions && <col style={{ width: actionsWidth }} />}
           </colgroup>
           <thead>
             <tr>
-              {columns.map((c) => {
+              {columnsResolved.map((c) => {
                 const sortable = c.sortable !== false;
                 const active = sort?.key === c.key;
                 return (
                   <th key={c.key} title={c.header} className={cn('th', c.align === 'right' && 'text-right', c.align === 'center' && 'text-center', sortable && 'cursor-pointer select-none hover:text-navy-700', c.className)} onClick={sortable ? () => toggleSort(c.key) : undefined} aria-sort={active ? (sort?.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
-                    <span className={cn('inline-flex max-w-full items-start gap-0.5', c.align === 'right' && 'flex-row-reverse')}>
+                    <span className={cn('inline-flex max-w-full items-center gap-0.5', c.align === 'right' && 'flex-row-reverse')}>
                       <span className="min-w-0 truncate">{c.header}</span>
-                      {sortable && (active ? sort?.dir === 'asc' ? <ArrowUp size={11} className="mt-0.5 shrink-0" /> : <ArrowDown size={11} className="mt-0.5 shrink-0" /> : <ArrowUpDown size={10} className="mt-0.5 shrink-0 opacity-30" />)}
+                      {sortable && (active ? sort?.dir === 'asc' ? <ArrowUp size={11} className="shrink-0" /> : <ArrowDown size={11} className="shrink-0" /> : <ArrowUpDown size={10} className="shrink-0 opacity-30" />)}
                     </span>
                   </th>
                 );
@@ -227,11 +234,16 @@ export function DataTable<T extends { id: string }>({
           <tbody>
             {pageRows.map((row) => (
               <tr key={row.id} className={cn('group transition-colors hover:bg-navy-50/50', onRowClick && 'cursor-pointer', rowClassName?.(row))} onClick={onRowClick ? () => onRowClick(row) : undefined}>
-                {columns.map((c) => (
-                  <td key={c.key} className={cn('td overflow-hidden', c.align === 'right' && 'text-right tabular-nums', c.align === 'center' && 'text-center', c.className)}>
-                    <div className="min-w-0 max-w-full overflow-hidden">{c.render ? c.render(row) : (valueOf(c, row) as ReactNode) ?? '—'}</div>
-                  </td>
-                ))}
+                {columnsResolved.map((c) => {
+                  const raw = c.render ? c.render(row) : valueOf(c, row);
+                  const plain = raw == null || raw === '' ? '—' : raw;
+                  const content = c.render ? plain : <span className="data-cell-text">{String(plain)}</span>;
+                  return (
+                    <td key={c.key} className={cn('td overflow-hidden', c.align === 'right' && 'text-right tabular-nums', c.align === 'center' && 'text-center', c.className)}>
+                      <div className={cn('data-cell', c.align === 'right' && 'text-right', c.align === 'center' && 'text-center')}>{content as ReactNode}</div>
+                    </td>
+                  );
+                })}
                 {actions && (
                   <td className="td overflow-hidden whitespace-nowrap text-right align-middle" onClick={(e) => e.stopPropagation()}>
                     <div className="inline-flex w-full items-center justify-end gap-0.5 overflow-hidden">{actions(row)}</div>
