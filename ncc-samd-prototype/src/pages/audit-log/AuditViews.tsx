@@ -256,13 +256,15 @@ export function AuditTable({
     { key: 'fieldChanged', header: 'Field Changed', accessor: (l) => l.fieldChanged ?? '', render: (l) => <span className="font-mono text-xs text-slate-700">{l.fieldChanged || '—'}</span> },
     { key: 'oldValue', header: 'Old Value', accessor: (l) => l.oldValue ?? '', render: (l) => <span className="line-clamp-1 max-w-[140px] text-xs text-red-600">{l.oldValue || '—'}</span> },
     { key: 'newValue', header: 'New Value', accessor: (l) => l.newValue ?? '', render: (l) => <span className="line-clamp-1 max-w-[140px] text-xs text-emerald-700">{l.newValue || '—'}</span> },
+    { key: 'description', header: 'Description', accessor: (l) => l.description, render: (l) => <span className="line-clamp-1 max-w-xs text-xs text-slate-600">{l.description}</span> },
+    { key: 'entityType', header: 'Entity', accessor: (l) => l.entityType, exportable: true },
   ];
 
   const filters: FilterDef<AuditLog>[] = [
     { key: 'user', label: 'Employee', options: toOptions(uniq(logs.map((l) => l.userName))), accessor: (l) => l.userName },
     { key: 'module', label: 'Module', options: toOptions(uniq(logs.map((l) => l.module))), accessor: (l) => l.module },
     { key: 'action', label: 'Action', options: toOptions(uniq(logs.map((l) => l.action))), accessor: (l) => l.action },
-    { key: 'recordId', label: 'Record ID', options: toOptions(uniq(logs.map((l) => l.entityId)).slice(0, 60)), accessor: (l) => l.entityId },
+    { key: 'recordId', label: 'Record ID', options: toOptions(uniq(logs.map((l) => l.entityId))), accessor: (l) => l.entityId },
   ];
 
   return (
@@ -276,6 +278,7 @@ export function AuditTable({
       pageSize={15}
       defaultSort={{ key: 'timestamp', dir: 'desc' }}
       searchPlaceholder="Search user ID, employee, module, action, record ID, field…"
+      searchText={(l) => [l.id, l.userId, l.userName, l.role, l.module, l.action, l.entityType, l.entityId, l.fieldChanged, l.oldValue, l.newValue, l.description].filter(Boolean).join(' ')}
       onRowClick={onInspect}
       header={extraHeader}
     />

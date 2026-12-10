@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarCheck, CalendarClock, CalendarX, Crosshair, Footprints, MapPinOff, MoreVertical, Plus, Radar, ShieldAlert } from 'lucide-react';
+import { CalendarCheck, CalendarClock, CalendarX, Crosshair, Footprints, MapPinOff, MoreVertical, Plus, Radar, ShieldAlert, Undo2 } from 'lucide-react';
 import type { Visit } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
@@ -14,6 +14,8 @@ import { AttachmentGallery, AttachmentPicker, Banner, KpiGrid, LoanCell, SubTabs
 import type { FieldDef } from '../../components/forms/types';
 import type { AttachmentDraft } from '../../utils/files';
 import { useRefs } from '../../hooks/useData';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { useToast } from '../../hooks/useToast';
 import { cancelVisit, getGeofenceRadius, markVisitMissed, recordVisitOutcome, rescheduleVisit, scheduleVisit, setGeofenceRadius, simulateGps, targetOfLoan, type GpsFix, type GpsScenario } from '../../services/rmOps';
 import { VISIT_OUTCOMES, VISIT_PURPOSES, isLiveLoan } from '../../services/rmEngine';
@@ -28,6 +30,7 @@ export function VisitsTab() {
   const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const today = todayISO();
   const [params, setParams] = useSearchParams();
   const viewParam = params.get('view');
@@ -165,6 +168,7 @@ export function VisitsTab() {
                   { label: 'Reschedule', onClick: () => setResched(v), hidden: v.status !== 'Planned' && v.status !== 'Missed' },
                   { label: 'Mark as missed', hidden: v.status !== 'Planned' || v.visitDate > today, onClick: async () => { const r = await confirm({ title: 'Mark visit as missed', message: `${refs.loanAccount(v.loanId)} · ${formatDate(v.visitDate)}`, confirmLabel: 'Mark missed', remarks: { label: 'Why did the visit not happen?', required: true } }); if (r !== null) act(() => markVisitMissed(v.id, r), 'Visit marked missed'); } },
                   { label: 'Cancel visit', danger: true, divider: true, hidden: v.status !== 'Planned', onClick: async () => { const r = await confirm({ title: 'Cancel visit', message: `${refs.loanAccount(v.loanId)} · ${formatDate(v.visitDate)}`, danger: true, confirmLabel: 'Cancel visit', remarks: { label: 'Reason', required: true } }); if (r !== null) act(() => cancelVisit(v.id, r), 'Visit cancelled'); } },
+                  { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('visit', v.id), onClick: () => void stepBack('visit', v.id, refs.loanAccount(v.loanId)) },
                 ]}
               />
             </div>

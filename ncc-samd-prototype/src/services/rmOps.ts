@@ -33,10 +33,11 @@ import type {
 } from '../types';
 import { addDays, formatBDT, formatBDTCompact, monthKey, todayISO } from '../utils/format';
 import type { AttachmentDraft } from '../utils/files';
-import { createAuditLog, createRecord, pushNotification, removeRecord, updateRecord } from './repository';
+import { createAuditLog, createRecord, removeRecord, updateRecord } from './repository';
 import { getAll, getItem, getLastWriteError } from './storage';
 import { getActor } from './session';
 import { assertModulePermission } from './auth';
+import { notifySupervisorsOfRmActivity } from './supervisorNotify';
 import { assertLoanInScope, assertRmInScope, applyRmDataScope, resolveDataScope } from './dataScope';
 import { applyRecoveryEffect, updateLoanAndRefreshRelatedData } from './loanService';
 import { getParamNumber, isLiveLoan } from './derived';
@@ -291,11 +292,23 @@ export function createTask(i: TaskInput, source: RmTask['source'] = 'Manual', su
   if (i.dueDate < todayISO()) throw new Error('The due date cannot be in the past.');
   const loan = i.loanId ? requireLoan(i.loanId) : undefined;
   const rm = requireRm(i.rmId || loan?.rmId);
-  return createRecord(
+  const task = createRecord(
     'rm_tasks',
     { title: i.title.trim(), description: (i.description ?? '').trim(), rmId: rm.id, loanId: loan?.id, category: i.category, priority: i.priority, dueDate: i.dueDate, status: 'Open', source, suggestionKey, reason: i.reason, assignedByName: getActor().name },
     { action: source === 'Suggested' ? 'TASK_CREATED_FROM_SUGGESTION' : 'TASK_CREATED', description: `Task "${i.title.trim()}" assigned to ${rm.name} (${i.priority}, due ${i.dueDate})${loan ? ` for ${loan.accountNo}` : ''}` },
   );
+  if (source === 'Manual') {
+    notifySupervisorsOfRmActivity({
+      kind: 'Task',
+      title: 'New RM task assigned',
+      message: `"${task.title}" (${task.priority}, due ${task.dueDate}).`,
+      type: task.priority === 'Critical' || task.priority === 'High' ? 'Warning' : 'Info',
+      route: '/rm-performance?tab=tasks',
+      rmId: rm.id,
+      loanId: loan?.id,
+    });
+  }
+  return task;
 }
 
 export function updateTask(id: string, patch: Partial<TaskInput>): RmTask {
@@ -431,7 +444,17 @@ export function markVisitMissed(id: string, reason: string): Visit {
   if (v.status !== 'Planned') throw new Error('Only planned visits can be marked missed.');
   if (v.visitDate > todayISO()) throw new Error('A future visit cannot be marked missed.');
   need(reason, 'Enter why the visit did not take place.');
-  return updateRecord('visits', id, { status: 'Missed', outcome: 'Missed – ' + reason.trim(), statusReason: reason.trim() }, { action: 'VISIT_MISSED', description: `Visit ${id} marked missed: ${reason.trim()}` })!;
+  const missed = updateRecord('visits', id, { status: 'Missed', outcome: 'Missed – ' + reason.trim(), statusReason: reason.trim() }, { action: 'VISIT_MISSED', description: `Visit ${id} marked missed: ${reason.trim()}` })!;
+  notifySupervisorsOfRmActivity({
+    kind: 'Visit',
+    title: 'RM visit missed',
+    message: `Planned visit marked missed: ${reason.trim()}`,
+    type: 'Warning',
+    route: '/rm-performance?tab=visits',
+    rmId: v.rmId,
+    loanId: v.loanId,
+  });
+  return missed;
 }
 
 export interface VisitOutcomeInput {
@@ -481,7 +504,25 @@ export function recordVisitOutcome(id: string, i: VisitOutcomeInput): Visit {
 
   if (geofence === 'Outside') {
     raiseAutoEscalation({ autoKey: `GEO-${id}`, rmId: v.rmId, loanId: v.loanId, type: 'Geofence breach', severity: 'High', title: `Visit check-in outside the allowed radius – ${loan.accountNo}`, description: `Visit ${id} on ${i.date} was checked in ${dist} m from the borrower location (allowed ${radius} m). Verify that the visit took place.` });
-    pushNotification({ title: 'Visit flagged: outside geofence', message: `${getItem('rms', v.rmId)?.name ?? 'RM'} checked in ${dist} m from the borrower (allowed ${radius} m) – ${loan.accountNo}.`, type: 'Warning', route: '/rm-performance?tab=escalations', source: 'RM Performance' });
+    notifySupervisorsOfRmActivity({
+      kind: 'Visit Geofence',
+      title: 'Visit flagged: outside geofence',
+      message: `Checked in ${dist} m from the borrower (allowed ${radius} m). Outcome: ${i.outcome}.`,
+      type: 'Warning',
+      route: '/rm-performance?tab=escalations',
+      rmId: v.rmId,
+      loanId: v.loanId,
+    });
+  } else {
+    notifySupervisorsOfRmActivity({
+      kind: 'Visit',
+      title: 'RM visit completed',
+      message: `Visit completed – ${i.outcome}${i.borrowerMet ? ' (borrower met)' : ''}. Geofence: ${geofence}.`,
+      type: 'Info',
+      route: '/rm-performance?tab=visits&view=history',
+      rmId: v.rmId,
+      loanId: v.loanId,
+    });
   }
   return updated;
 }
@@ -516,11 +557,21 @@ export function createPtp(i: PtpInput): Ptp {
   need(i.confidence, 'Select the confidence level.');
   need(i.sentiment, 'Select the borrower sentiment.');
   if (getAll('ptps').some((p) => p.loanId === loan.id && isOpenPtp(p) && p.promisedDate === i.promisedDate)) throw new Error(`An open PTP for ${loan.accountNo} already exists for ${i.promisedDate}.`);
-  return createRecord(
+  const ptp = createRecord(
     'ptps',
     { loanId: loan.id, rmId: rm.id, promisedDate: i.promisedDate, originalDate: i.promisedDate, promisedAmount: Math.round(i.promisedAmount), paidAmount: 0, mode: i.mode, status: 'Pending', remarks: (i.remarks ?? '').trim(), confidence: i.confidence, sentiment: i.sentiment, callId: i.callId, rescheduleCount: 0 },
     { action: 'PTP_CREATED', description: `PTP recorded for ${loan.accountNo} (${borrower(loan.id)}): ${formatBDT(Math.round(i.promisedAmount))} by ${i.promisedDate} via ${i.mode} – no balance change` },
   );
+  notifySupervisorsOfRmActivity({
+    kind: 'PTP',
+    title: 'New PTP recorded',
+    message: `Promised ${formatBDT(ptp.promisedAmount)} by ${ptp.promisedDate} via ${ptp.mode}.`,
+    type: 'Warning',
+    route: '/ptp-calls?tab=list',
+    rmId: rm.id,
+    loanId: loan.id,
+  });
+  return ptp;
 }
 
 export interface PtpEdit {
@@ -588,6 +639,15 @@ export function recordPtpPayment(id: string, i: PaymentInput): { ptp: Ptp; recov
   const paid = p.paidAmount + amount;
   const status: Ptp['status'] = paid >= p.promisedAmount - 0.5 ? 'Kept' : 'Partially Kept';
   const ptp = updateRecord('ptps', id, { paidAmount: paid, status }, { action: status === 'Kept' ? 'PTP_KEPT' : 'PTP_PARTIAL', description: `PTP ${id} ${status === 'Kept' ? 'kept in full' : 'partially kept'} – ${formatBDT(paid)} of ${formatBDT(p.promisedAmount)} received` })!;
+  notifySupervisorsOfRmActivity({
+    kind: 'PTP Payment',
+    title: status === 'Kept' ? 'PTP payment – promise kept' : 'PTP partial payment posted',
+    message: `${formatBDT(amount)} received via ${i.mode} (${formatBDT(paid)} of ${formatBDT(p.promisedAmount)}).`,
+    type: 'Success',
+    route: '/ptp-calls?tab=list',
+    rmId: p.rmId,
+    loanId: loan.id,
+  });
   return { ptp, recovery };
 }
 
@@ -603,13 +663,33 @@ export function setPtpStatus(id: string, status: 'Kept' | 'Broken' | 'Pending', 
       const res = recordPtpPayment(id, o.payment).ptp;
       return o.remarks?.trim() ? updateRecord('ptps', id, { remarks: append(res.remarks, o.remarks) }, { silent: true })! : res;
     }
-    return updateRecord('ptps', id, { status: 'Kept', remarks: append(p.remarks, o.remarks) }, { action: 'PTP_KEPT', description: `PTP ${id} on ${acct(p.loanId)} marked Kept – no payment posted to the loan` })!;
+    const kept = updateRecord('ptps', id, { status: 'Kept', remarks: append(p.remarks, o.remarks) }, { action: 'PTP_KEPT', description: `PTP ${id} on ${acct(p.loanId)} marked Kept – no payment posted to the loan` })!;
+    notifySupervisorsOfRmActivity({
+      kind: 'PTP Kept',
+      title: 'PTP marked Kept',
+      message: `Promise ${formatBDT(p.promisedAmount)} marked Kept without a new payment posting.`,
+      type: 'Success',
+      route: '/ptp-calls?tab=list&filter=kept',
+      rmId: p.rmId,
+      loanId: p.loanId,
+    });
+    return kept;
   }
   if (status === 'Broken') {
     if (p.paidAmount > 0) throw new Error('A payment has already been recorded against this promise – it cannot be marked broken.');
     if (p.status === 'Broken') throw new Error('The promise is already marked broken.');
     need(o.remarks, 'Enter the reason the promise was broken.');
-    return updateRecord('ptps', id, { status: 'Broken', remarks: append(p.remarks, o.remarks) }, { action: 'PTP_BROKEN', description: `PTP ${id} on ${acct(p.loanId)} marked Broken: ${o.remarks!.trim()}` })!;
+    const broken = updateRecord('ptps', id, { status: 'Broken', remarks: append(p.remarks, o.remarks) }, { action: 'PTP_BROKEN', description: `PTP ${id} on ${acct(p.loanId)} marked Broken: ${o.remarks!.trim()}` })!;
+    notifySupervisorsOfRmActivity({
+      kind: 'PTP Broken',
+      title: 'PTP broken',
+      message: `Promise ${formatBDT(p.promisedAmount)} marked Broken: ${o.remarks!.trim()}`,
+      type: 'Warning',
+      route: '/ptp-calls?tab=list&filter=broken',
+      rmId: p.rmId,
+      loanId: p.loanId,
+    });
+    return broken;
   }
   if (p.paidAmount > 0) throw new Error('A payment has already been recorded – the promise cannot be set back to Pending.');
   if (p.status === 'Pending') throw new Error('The promise is already pending.');
@@ -754,6 +834,15 @@ export function recordCall(i: CallInput): { call: CallLog; ptp?: Ptp; followUp?:
   if (i.outcome === 'Wrong Number' && !getAll('rm_tasks').some((t) => t.loanId === loan.id && t.category === 'Documentation' && isOpenTask(t))) {
     createTask({ title: `Verify contact details – ${borrower(loan.id) || loan.accountNo}`, description: `The number called for ${loan.accountNo} was reported wrong. Obtain a valid mobile number from the branch/CIF and update the borrower record.`, rmId: rm.status === 'Active' ? rm.id : undefined, loanId: loan.id, category: 'Documentation', priority: 'Medium', dueDate: addDays(todayISO(), 2), reason: 'Wrong number reported on call' }, 'Suggested', `WRONGNO:${loan.id}`);
   }
+  notifySupervisorsOfRmActivity({
+    kind: 'Call',
+    title: 'RM call logged',
+    message: `${i.direction} call – ${i.outcome}${ptp ? ` · PTP ${formatBDT(ptp.promisedAmount)}` : ''}.`,
+    type: i.outcome === 'Wrong Number' || i.outcome === 'No Response' ? 'Warning' : 'Info',
+    route: '/ptp-calls?tab=history',
+    rmId: rm.id,
+    loanId: loan.id,
+  });
   return { call: updatedCall, ptp, followUp };
 }
 
@@ -889,7 +978,15 @@ export function raiseEscalation(i: EscalationInput): Escalation {
     { rmId: rm.id, loanId: i.loanId, type: i.type, severity: i.severity, title: i.title.trim(), description: i.description.trim(), raisedOn: today, raisedByName: getActor().name, source: 'Manual', supervisorId: i.supervisorId || rm.supervisorId, level: 1, dueBy: addDays(today, SLA_DAYS[i.severity]), status: 'Open' },
     { action: 'ESCALATION_RAISED', description: `Escalation raised: ${i.title.trim()} (${i.severity}) – ${rm.name}` },
   );
-  if (i.severity === 'Critical' || i.severity === 'High') pushNotification({ title: `${i.severity} escalation raised`, message: `${i.title.trim()} – ${rm.name}`, type: i.severity === 'Critical' ? 'Critical' : 'Warning', route: '/rm-performance?tab=escalations', source: 'RM Performance' });
+  notifySupervisorsOfRmActivity({
+    kind: 'Escalation',
+    title: `${i.severity} escalation raised`,
+    message: `${i.title.trim()} (${i.type}).`,
+    type: i.severity === 'Critical' ? 'Critical' : i.severity === 'High' ? 'Warning' : 'Info',
+    route: '/rm-performance?tab=escalations',
+    rmId: rm.id,
+    loanId: i.loanId,
+  });
   return rec;
 }
 
@@ -899,7 +996,15 @@ export function runEscalationScan(): { raised: number; checkedRules: number } {
   let raised = 0;
   for (const c of found) if (raiseAutoEscalation(c)) raised += 1;
   createAuditLog({ module: MODULE_RM, action: 'ESCALATION_SCAN', entityType: 'Supervisor Escalation', entityId: 'SCAN', description: `Escalation detection scan run: ${raised} new escalation(s) raised` });
-  if (raised) pushNotification({ title: 'New supervisor escalations', message: `${raised} escalation(s) were auto-detected for RM follow-up.`, type: 'Warning', route: '/rm-performance?tab=escalations', source: 'RM Performance' });
+  if (raised) {
+    notifySupervisorsOfRmActivity({
+      kind: 'Escalation',
+      title: 'New supervisor escalations',
+      message: `${raised} escalation(s) were auto-detected for RM follow-up.`,
+      type: 'Warning',
+      route: '/rm-performance?tab=escalations',
+    });
+  }
   return { raised, checkedRules: 6 };
 }
 
@@ -937,7 +1042,15 @@ export function escalateToHead(id: string, note: string): Escalation {
   const head = getAll('users').find((u) => u.roleId === roleId && u.status === 'Active');
   const sev: WarningSeverity = e.severity === 'Low' ? 'Medium' : e.severity === 'Medium' ? 'High' : 'Critical';
   const rec = updateRecord('escalations', id, { level: 2, severity: sev, supervisorId: head?.id ?? e.supervisorId, dueBy: addDays(todayISO(), SLA_DAYS[sev]), status: 'Open', description: append(e.description, `Escalated to Recovery Head: ${note.trim()}`) }, { action: 'ESCALATION_ESCALATED', description: `Escalation "${e.title}" escalated to ${head?.name ?? 'Recovery Head'} (${sev}): ${note.trim()}` })!;
-  pushNotification({ title: 'Escalation reached Recovery Head', message: e.title, type: 'Critical', route: '/rm-performance?tab=escalations', source: 'RM Performance' });
+  notifySupervisorsOfRmActivity({
+    kind: 'Escalation',
+    title: 'Escalation reached Recovery Head',
+    message: e.title,
+    type: 'Critical',
+    route: '/rm-performance?tab=escalations',
+    rmId: e.rmId,
+    loanId: e.loanId,
+  });
   return rec;
 }
 

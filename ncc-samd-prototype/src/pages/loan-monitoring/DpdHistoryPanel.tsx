@@ -7,7 +7,11 @@ import { useCollection, useRefs } from '../../hooks/useData';
 import { useDataScope, useVisibleLoans } from '../../hooks/useDataScope';
 import { filterByLoanId } from '../../services/dataScope';
 import { ageingBucket } from '../../utils/classification';
-import { formatBDT, formatDate } from '../../utils/format';
+import { formatBDT, formatDate, monthKey } from '../../utils/format';
+import { overdueMonthMap, overdueMonthRowClass } from '../../utils/overdueMonths';
+import { OverdueMonthMark, OverdueMonthStrip } from '../../components/common/OverdueMonthStrip';
+import { cn } from '../../utils/cn';
+import { assignedRmOptions, matchesAssignedRm } from '../../utils/rmFilter';
 
 /**
  * DPD history of one loan: current DPD & bucket, DPD curve, classification movement and every snapshot.
@@ -19,6 +23,7 @@ export function DpdHistoryPanel({ initialLoanId, fixed }: { initialLoanId: strin
   const history = filterByLoanId(useCollection('dpd_history'), dataScope);
   const refs = useRefs();
   const [loanId, setLoanId] = useState(initialLoanId);
+  const [rmFilter, setRmFilter] = useState('');
   const loan = loans.find((l) => l.id === loanId) ?? (dataScope.locked ? undefined : refs.loans.get(loanId));
 
   const snaps = useMemo(
@@ -30,7 +35,8 @@ export function DpdHistoryPanel({ initialLoanId, fixed }: { initialLoanId: strin
     if (i > 0 && snaps[i - 1].classification !== s.classification) acc.push({ date: s.snapshotDate, from: snaps[i - 1].classification, to: s.classification, dpd: s.dpd, source: s.source });
     return acc;
   }, []);
-  const options = useMemo(() => [...loans].sort((a, b) => b.dpd - a.dpd), [loans]);
+  const options = useMemo(() => [...loans].filter((l) => matchesAssignedRm(l.rmId, rmFilter)).sort((a, b) => b.dpd - a.dpd), [loans, rmFilter]);
+  const overdueMonths = useMemo(() => (loan ? overdueMonthMap(loan, snaps) : new Map()), [loan, snaps]);
 
   return (
     <div className="card p-4">
@@ -40,20 +46,31 @@ export function DpdHistoryPanel({ initialLoanId, fixed }: { initialLoanId: strin
           <p className="text-[11px] text-slate-500">Snapshots are taken at every month-end, on daily sync, payment, reclassification, manual edit and CBS import.</p>
         </div>
         {!fixed && (
-          <SearchableSelect
-            aria-label="Select loan account"
-            size="sm"
-            className="w-auto max-w-[360px]"
-            allowEmpty={false}
-            value={loanId}
-            onChange={setLoanId}
-            options={options.map((l) => ({
-              value: l.id,
-              label: `${l.accountNo} – ${refs.customerName(l.customerId)} (${l.dpd} DPD)`,
-            }))}
-            placeholder="Select loan…"
-            searchThreshold={0}
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <SearchableSelect
+              aria-label="RM"
+              size="sm"
+              className="w-auto max-w-[200px]"
+              value={rmFilter}
+              onChange={setRmFilter}
+              options={assignedRmOptions(refs.rms.values())}
+              placeholder="RM: All"
+            />
+            <SearchableSelect
+              aria-label="Select loan account"
+              size="sm"
+              className="w-auto max-w-[360px]"
+              allowEmpty={false}
+              value={loanId}
+              onChange={setLoanId}
+              options={options.map((l) => ({
+                value: l.id,
+                label: `${l.accountNo} – ${refs.customerName(l.customerId)} · ${refs.rmName(l.rmId)} (${l.dpd} DPD)`,
+              }))}
+              placeholder="Select loan…"
+              searchThreshold={0}
+            />
+          </div>
         )}
       </div>
 
@@ -89,14 +106,20 @@ export function DpdHistoryPanel({ initialLoanId, fixed }: { initialLoanId: strin
             </div>
           </div>
 
+          {!fixed && (
+            <div className="mt-4">
+              <OverdueMonthStrip months={overdueMonths} since={loan.dpd > 0 ? loan.oldestUnpaidDueDate : undefined} />
+            </div>
+          )}
+
           <h4 className="section-title mb-2 mt-4">Snapshot history</h4>
           <div className="max-h-72 overflow-auto rounded-lg border border-slate-200">
             <table className="w-full min-w-max border-collapse">
               <thead className="sticky top-0 bg-slate-50"><tr><th className="th">Date</th><th className="th text-right">DPD</th><th className="th">Bucket</th><th className="th">Classification</th><th className="th text-right">Outstanding</th><th className="th text-right">Overdue</th><th className="th">Source</th></tr></thead>
               <tbody>
                 {[...snaps].reverse().map((s) => (
-                  <tr key={s.id}>
-                    <td className="td">{formatDate(s.snapshotDate)}</td>
+                  <tr key={s.id} className={cn(overdueMonthRowClass(overdueMonths.get(monthKey(s.snapshotDate))))} data-overdue-month={overdueMonths.get(monthKey(s.snapshotDate)) ?? 'none'}>
+                    <td className="td"><OverdueMonthMark state={overdueMonths.get(monthKey(s.snapshotDate))} dateLabel={formatDate(s.snapshotDate)} /></td>
                     <td className="td text-right tabular-nums">{s.dpd}</td>
                     <td className="td">{ageingBucket(s.dpd)}</td>
                     <td className="td"><StatusBadge status={s.classification} /></td>

@@ -10,6 +10,7 @@ import { useCollection, useRefs } from '../../hooks/useData';
 import { BOT_CALL_OUTCOMES, BOT_CALL_STATUSES } from '../../services/botEngine';
 import { formatBDT, formatDate, formatDateTime, formatDuration } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 export function CallOutcomeHistoryTab() {
   const logs = useCollection('bot_call_logs');
@@ -69,6 +70,7 @@ export function CallOutcomeHistoryTab() {
       options: campaigns.filter((c) => c.channel === 'BOT Call').map((c) => ({ value: c.id, label: c.name })),
       accessor: (b) => b.campaignId,
     },
+    assignedRmFilter(refs.rms.values(), (b) => refs.loans.get(b.loanId)?.rmId),
   ];
 
   return (

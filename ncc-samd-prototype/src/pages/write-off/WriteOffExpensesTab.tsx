@@ -11,6 +11,7 @@ import { useCollection, useRefs } from '../../hooks/useData';
 import { addWriteOffExpense, deleteWriteOffExpense } from '../../services/writeOffOps';
 import { formatBDT, formatBDTCompact, formatDate, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 const CATEGORIES: WriteOffExpenseCategory[] = ['Legal costs', 'Recovery costs', 'Operational costs'];
 
@@ -104,6 +105,7 @@ export function WriteOffExpensesTab() {
 
   const filters: FilterDef<WriteOffExpense>[] = [
     { key: 'category', label: 'Category', options: toOptions(CATEGORIES), accessor: (e) => e.category },
+    assignedRmFilter(refs.rms.values(), (e) => refs.loans.get(e.loanId)?.rmId),
   ];
 
   return (

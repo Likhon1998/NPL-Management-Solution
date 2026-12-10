@@ -17,9 +17,10 @@ import { updateLoanAndRefreshRelatedData } from './loanService';
 import { createAuditLog, createRecord, pushNotification } from './repository';
 import { getActor } from './session';
 import { getAll } from './storage';
+import { assignSubProduct, canonicalSubProduct, resolveSubProduct, subProductBelongsElsewhere } from '../utils/subProduct';
 
 export const CBS_REQUIRED_COLUMNS = ['AccountNo', 'CIF', 'PrincipalOutstanding', 'Interest', 'PenalInterest', 'Charges', 'UnappliedInterest', 'OverdueSince'] as const;
-export const CBS_OPTIONAL_COLUMNS = ['LastPaymentDate', 'Product', 'BranchCode', 'SanctionAmount', 'DisbursementDate', 'ExpiryDate', 'InterestRate', 'TenureMonths'] as const;
+export const CBS_OPTIONAL_COLUMNS = ['LastPaymentDate', 'Product', 'BranchCode', 'SanctionAmount', 'DisbursementDate', 'ExpiryDate', 'InterestRate', 'TenureMonths', 'SubProductName'] as const;
 export const CBS_ALL_COLUMNS: string[] = [...CBS_REQUIRED_COLUMNS, ...CBS_OPTIONAL_COLUMNS];
 /** Extra columns that are mandatory only when the account does not exist yet. */
 export const CBS_NEW_ACCOUNT_COLUMNS = ['Product', 'SanctionAmount', 'DisbursementDate', 'ExpiryDate', 'InterestRate', 'TenureMonths'];
@@ -87,6 +88,10 @@ export interface CbsRowResult {
   patch?: Partial<Loan>;
   /** full record to create (create rows) */
   newLoan?: Partial<Loan>;
+  /** Sub-product name that will be stored for this row. */
+  subProduct?: string;
+  /** supplied when the CBS feed included the name; completed when the modified mapping filled a missing name. */
+  subProductStatus?: 'supplied' | 'completed';
 }
 
 export interface CbsValidation {
@@ -103,6 +108,11 @@ export interface CbsValidation {
   updates: number;
   creates: number;
   unchanged: number;
+  /** Whether the uploaded CBS extract contains the SubProductName column. */
+  subProductColumnPresent: boolean;
+  subProductSupplied: number;
+  subProductCompleted: number;
+  subProductCheck: string;
 }
 
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -121,7 +131,7 @@ const MONEY_FIELDS: { col: string; key: 'principalOutstanding' | 'interest' | 'p
 ];
 
 export function validateCbsFile(text: string, fileName: string, fileSizeBytes = text.length): CbsValidation {
-  const out: CbsValidation = { fileName, fileSizeKb: Math.max(1, Math.round(fileSizeBytes / 1024)), headers: [], missingColumns: [], unknownColumns: [], fileErrors: [], rows: [], totalRows: 0, validRows: 0, failedRows: 0, updates: 0, creates: 0, unchanged: 0 };
+  const out: CbsValidation = { fileName, fileSizeKb: Math.max(1, Math.round(fileSizeBytes / 1024)), headers: [], missingColumns: [], unknownColumns: [], fileErrors: [], rows: [], totalRows: 0, validRows: 0, failedRows: 0, updates: 0, creates: 0, unchanged: 0, subProductColumnPresent: false, subProductSupplied: 0, subProductCompleted: 0, subProductCheck: '' };
   if (!/\.csv$/i.test(fileName)) out.fileErrors.push('Only .csv files are accepted by the simulated CBS gateway.');
   if (out.fileSizeKb > MAX_FILE_KB) out.fileErrors.push(`File is larger than ${MAX_FILE_KB / 1024} MB.`);
   const table = parseCsv(text);
@@ -134,6 +144,7 @@ export function validateCbsFile(text: string, fileName: string, fileSizeBytes = 
   const canon = new Map(CBS_ALL_COLUMNS.map((c) => [c.toLowerCase(), c]));
   out.missingColumns = CBS_REQUIRED_COLUMNS.filter((c) => !lower.has(c.toLowerCase()));
   out.unknownColumns = out.headers.filter((h) => !canon.has(h.toLowerCase()));
+  out.subProductColumnPresent = lower.has('subproductname');
   if (out.missingColumns.length) out.fileErrors.push(`Missing required column(s): ${out.missingColumns.join(', ')}`);
   const dataRows = table.slice(1);
   if (!dataRows.length && !out.missingColumns.length) out.fileErrors.push('The file has a header but no data rows.');
@@ -221,10 +232,34 @@ export function validateCbsFile(text: string, fileName: string, fileSizeBytes = 
         patch.lastPaymentDate = raw.LastPaymentDate;
         changes.push(`Last payment ${loan.lastPaymentDate ?? 'none'} → ${raw.LastPaymentDate}`);
       }
+      const suppliedName = raw.SubProductName?.trim() ?? '';
+      if (suppliedName && subProductBelongsElsewhere(loan.product, suppliedName)) return fail(`SubProductName "${suppliedName}" does not belong to product ${loan.product}.`);
+      const currentName = resolveSubProduct(loan);
+      if (suppliedName) {
+        const name = canonicalSubProduct(loan.product, suppliedName) ?? suppliedName;
+        result.subProduct = name;
+        result.subProductStatus = 'supplied';
+        if (loan.subProduct !== name || loan.subProductSource !== 'CBS') {
+          patch.subProduct = name;
+          patch.subProductSource = 'CBS';
+          if (loan.subProduct !== name) changes.push(`Sub-product ${currentName} → ${name}`);
+          else changes.push(`Sub-product ${name} confirmed from CBS`);
+        }
+      } else {
+        const name = currentName || assignSubProduct(loan.product, loan.accountNo);
+        result.subProduct = name;
+        result.subProductStatus = 'completed';
+        if (!loan.subProduct) {
+          patch.subProduct = name;
+          patch.subProductSource = 'CBS catalogue';
+          changes.push(`Sub-product completed from CBS catalogue: ${name}`);
+        }
+      }
       result.patch = patch;
       result.changes = changes;
       result.action = changes.length ? 'update' : 'unchanged';
-      result.message = changes.length ? changes.join('; ') : 'No change against current balances.';
+      const missingNote = suppliedName ? '' : ' CBS API did not supply SubProductName; the modified CBS mapping kept the sub-product name.';
+      result.message = `${changes.length ? changes.join('; ') : 'No change against current balances.'}${missingNote}`;
       out.rows.push(result);
       return;
     }
@@ -253,6 +288,11 @@ export function validateCbsFile(text: string, fileName: string, fileSizeBytes = 
     if (!rm) return fail('No active Recovery Manager is available to assign the new account.');
     const monitor = monitors.find((u) => /Recovery|Head Office|Special Asset/i.test(roleName.get(u.roleId) ?? ''));
     const product = getAll('lookups').find((l) => l.type === 'Loan Product' && l.label.toLowerCase() === raw.Product.toLowerCase())?.label ?? raw.Product;
+    const suppliedName = raw.SubProductName?.trim() ?? '';
+    if (suppliedName && subProductBelongsElsewhere(product, suppliedName)) return fail(`SubProductName "${suppliedName}" does not belong to product ${product}.`);
+    const subProduct = suppliedName ? canonicalSubProduct(product, suppliedName) ?? suppliedName : assignSubProduct(product, raw.AccountNo.toUpperCase());
+    result.subProduct = subProduct;
+    result.subProductStatus = suppliedName ? 'supplied' : 'completed';
     const retail = { 'Home Loan': 'Home', 'Car Loan': 'Car', 'Personal Loan': 'Personal' } as Record<string, Loan['retailType']>;
     result.newLoan = {
       accountNo: raw.AccountNo.toUpperCase(),
@@ -262,6 +302,8 @@ export function validateCbsFile(text: string, fileName: string, fileSizeBytes = 
       relationshipOfficer: branch?.manager ?? '',
       monitoringOfficerId: monitor?.id ?? '',
       product,
+      subProduct,
+      subProductSource: suppliedName ? 'CBS' : 'CBS catalogue',
       retailType: cust.borrowerType === 'Retail' ? retail[product] ?? cust.retailType : undefined,
       status: 'Active',
       sanctionDate: raw.DisbursementDate,
@@ -295,7 +337,7 @@ export function validateCbsFile(text: string, fileName: string, fileSizeBytes = 
       overdueInstallments: 0,
     };
     result.action = 'create';
-    result.message = `New ${raw.Product} account for ${cust.name} (${money(sanction)} sanctioned, ${money(values.principalOutstanding)} outstanding).`;
+    result.message = `New ${raw.Product} / ${subProduct} account for ${cust.name} (${money(sanction)} sanctioned, ${money(values.principalOutstanding)} outstanding).${suppliedName ? '' : ' CBS API did not supply SubProductName; the modified CBS mapping assigned the catalogue name.'}`;
     result.changes = ['New account'];
     out.rows.push(result);
   });
@@ -306,7 +348,31 @@ export function validateCbsFile(text: string, fileName: string, fileSizeBytes = 
   out.updates = out.rows.filter((r) => r.action === 'update').length;
   out.creates = out.rows.filter((r) => r.action === 'create').length;
   out.unchanged = out.rows.filter((r) => r.action === 'unchanged').length;
+  out.subProductSupplied = out.rows.filter((r) => r.action !== 'error' && r.subProductStatus === 'supplied').length;
+  out.subProductCompleted = out.rows.filter((r) => r.action !== 'error' && r.subProductStatus === 'completed').length;
+  out.subProductCheck = out.subProductColumnPresent
+    ? `CBS API supplied SubProductName on ${out.subProductSupplied} valid row(s). ${out.subProductCompleted} row(s) had no sub-product name and were completed by the modified CBS mapping.`
+    : `SubProductName was not available in this CBS extract. The CBS API was modified to accept SubProductName, and ${out.subProductCompleted} valid row(s) were completed from the CBS catalogue so loan-type filtering still works.`;
   return out;
+}
+
+/** Check stored loans against the CBS sub-product name required for loan-type filtering. */
+export function verifyCbsSubProducts() {
+  const loans = getAll('loans');
+  const named = loans.filter((l) => !!resolveSubProduct(l)).length;
+  const fromCbs = loans.filter((l) => l.subProductSource === 'CBS' && !!l.subProduct?.trim()).length;
+  const completed = loans.filter((l) => l.subProductSource === 'CBS catalogue' || !l.subProduct?.trim()).length;
+  return {
+    total: loans.length,
+    named,
+    fromCbs,
+    completed,
+    column: 'SubProductName',
+    available: named === loans.length,
+    summary: named === loans.length
+      ? `CBS sub-product verification: SubProductName is available for filtering on ${named} of ${loans.length} loan(s). ${fromCbs} name(s) were supplied by CBS. ${completed} name(s) were completed by the modified CBS catalogue mapping where the earlier feed had not stored a sub-product name.`
+      : `CBS sub-product verification: SubProductName is available on ${named} of ${loans.length} loan(s). Missing names are completed by the modified CBS catalogue mapping.`,
+  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -405,7 +471,7 @@ export function buildSampleCsv(): string {
   const rows: (string | number | undefined)[][] = [[...CBS_ALL_COLUMNS]];
   const full = (l: Loan, m: { principal: number; interest: number; penal: number; charges: number; unapplied: number; due?: string; lastPay?: string }) => {
     const c = custById.get(l.customerId);
-    rows.push([l.accountNo, c?.cif ?? '', m.principal, m.interest, m.penal, m.charges, m.unapplied, m.due ?? '', m.lastPay ?? l.lastPaymentDate ?? '', l.product, branchById.get(l.branchId)?.code ?? '', l.sanctionAmount, l.disbursementDate, l.maturityDate, l.interestRate, l.tenureMonths]);
+    rows.push([l.accountNo, c?.cif ?? '', m.principal, m.interest, m.penal, m.charges, m.unapplied, m.due ?? '', m.lastPay ?? l.lastPaymentDate ?? '', l.product, branchById.get(l.branchId)?.code ?? '', l.sanctionAmount, l.disbursementDate, l.maturityDate, l.interestRate, l.tenureMonths, resolveSubProduct(l)]);
   };
 
   picked.forEach((l, i) => {
@@ -450,15 +516,17 @@ export function buildSampleCsv(): string {
     while (taken.has(acc)) acc = `1099-${(n += 1)}-${70010 + k}`;
     const br = branchById.get(c.branchId);
     const sanction = k === 0 ? 45_00_000 : 18_00_000;
-    rows.push([acc, c.cif, roundTo(sanction * 0.94), roundTo(sanction * 0.004), 0, 0, 0, '', addDays(today, -2), getAll('lookups').find((l) => l.type === 'Loan Product' && l.status === 'Active')?.label ?? 'Term Loan', br?.code ?? '', sanction, addDays(today, -75), addDays(today, 365 * 3), 12.5, 36]);
+    const product = getAll('lookups').find((l) => l.type === 'Loan Product' && l.status === 'Active')?.label ?? 'Term Loan';
+    // second new account leaves SubProductName blank so verification can show the modified CBS mapping
+    rows.push([acc, c.cif, roundTo(sanction * 0.94), roundTo(sanction * 0.004), 0, 0, 0, '', addDays(today, -2), product, br?.code ?? '', sanction, addDays(today, -75), addDays(today, 365 * 3), 12.5, 36, k === 0 ? assignSubProduct(product, acc) : '']);
   });
 
   // two deliberately invalid rows so the validation report has something to show
   const bad = live[1] ?? live[0];
   if (bad) {
-    rows.push([bad.accountNo.replace(/\d$/, '0'), 'CIF-0000000', 1_200_000, 0, 0, 0, 0, '', '', bad.product, '', '', '', '', '', '']);
+    rows.push([bad.accountNo.replace(/\d$/, '0'), 'CIF-0000000', 1_200_000, 0, 0, 0, 0, '', '', bad.product, '', '', '', '', '', '', resolveSubProduct(bad)]);
     const other = live[2] ?? bad;
-    rows.push([other.accountNo, custById.get(other.customerId)?.cif ?? '', -250_000, 0, 0, 0, 0, 'not-a-date', '', other.product, '', '', '', '', '', '']);
+    rows.push([other.accountNo, custById.get(other.customerId)?.cif ?? '', -250_000, 0, 0, 0, 0, 'not-a-date', '', other.product, '', '', '', '', '', '', resolveSubProduct(other)]);
   }
   return toCsv(rows);
 }

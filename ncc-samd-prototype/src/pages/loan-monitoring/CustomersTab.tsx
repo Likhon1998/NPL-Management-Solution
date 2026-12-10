@@ -7,6 +7,7 @@ import { useRefs } from '../../hooks/useData';
 import { useVisibleLoans } from '../../hooks/useDataScope';
 import { formatBDT } from '../../utils/format';
 import { branchOptions, toOptions } from '../../utils/options';
+import { assignedRmAnyFilter } from '../../utils/rmFilter';
 
 const DIVISIONS = ['Dhaka', 'Chattogram', 'Khulna', 'Rajshahi', 'Sylhet', 'Barishal', 'Rangpur', 'Mymensingh'];
 const BUSINESS_TYPES = ['Textile & Garments', 'Steel & Metal', 'Agro Processing', 'Poultry & Dairy', 'Pharmaceuticals', 'Ceramics', 'Construction', 'Wholesale Trading', 'Jute', 'Leather', 'Fisheries', 'Transport', 'Real Estate', 'Printing & Packaging', 'Food Grain', 'Other'];
@@ -54,6 +55,7 @@ export function CustomersTab() {
     { key: 'risk', label: 'Risk grade', options: toOptions(['Low', 'Medium', 'High', 'Critical']), accessor: (c) => c.riskGrade },
     { key: 'division', label: 'Division', options: toOptions(DIVISIONS), accessor: (c) => c.division },
     { key: 'type', label: 'Business type', options: toOptions(BUSINESS_TYPES), accessor: (c) => c.businessType },
+    assignedRmAnyFilter(refs.rms.values(), (c) => loans.filter((l) => l.customerId === c.id).map((l) => l.rmId)),
   ];
 
   return (

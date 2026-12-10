@@ -12,17 +12,33 @@ import { updateRecord, writeAudit } from '../../services/repository';
 import { getAll, getItem } from '../../services/storage';
 import { displayEID, employeeIdNumber, formatDateTime } from '../../utils/format';
 import { useBank } from '../../theme/bankTheme';
-import { branchOptions, departmentOptions, regionOptions, roleOptions, toOptions } from '../../utils/options';
+import { branchOptions, departmentOptions, regionOptions, roleOptions, toOptions, unitOptions } from '../../utils/options';
+import { validateUserUnit } from '../../services/unitOps';
 
 const fields: FieldDef[] = [
-  { name: 'employeeId', label: 'Account ID (EID)', type: 'text', required: true, placeholder: 'e.g. NCC-1401', hint: 'Stored as the id number; shown everywhere as EID: <id>', validate: (v) => (/^[A-Z0-9-]{3,20}$/.test(employeeIdNumber(String(v))) ? undefined : 'Use 3–20 uppercase letters, digits or hyphens') },
+  { name: 'employeeId', label: 'Account ID (EID)', type: 'text', required: true, placeholder: 'e.g. 1401', hint: 'Enter the ID number only. Shown as EID: <id no>.', validate: (v) => (/^[A-Z0-9-]{3,20}$/.test(employeeIdNumber(String(v))) ? undefined : 'Use 3–20 letters, digits or hyphens') },
   { name: 'name', label: 'Full name', type: 'text', required: true },
   { name: 'username', label: 'Username', type: 'text', required: true, disabled: (_v, isEdit) => isEdit, validate: (v) => (/^[a-z0-9._-]{3,24}$/.test(String(v)) ? undefined : 'Use 3–24 lowercase letters, digits, . _ -') },
   { name: 'designation', label: 'Designation', type: 'text', required: true },
   { name: 'email', label: 'Email', type: 'email', required: true },
   { name: 'phone', label: 'Phone', type: 'tel', required: true },
   { name: 'roleId', label: 'Role', type: 'select', required: true, options: () => roleOptions() },
-  { name: 'departmentId', label: 'Department', type: 'select', required: true, options: () => departmentOptions() },
+  {
+    name: 'departmentId',
+    label: 'Department',
+    type: 'select',
+    required: true,
+    options: () => departmentOptions(),
+    effects: ({ setValue }) => setValue('unitId', ''),
+  },
+  {
+    name: 'unitId',
+    label: 'Unit',
+    type: 'select',
+    required: true,
+    options: (values) => unitOptions(values.departmentId ? String(values.departmentId) : undefined),
+    hint: 'Unit must belong to the selected department.',
+  },
   { name: 'branchId', label: 'Branch', type: 'select', required: true, options: () => branchOptions() },
   { name: 'regionId', label: 'Region', type: 'select', options: () => regionOptions(), hint: 'Leave blank to auto-derive from the selected branch.' },
   { name: 'status', label: 'Status', type: 'select', required: true, options: toOptions(['Active', 'Inactive', 'Locked']), format: 'status' },
@@ -31,11 +47,12 @@ const fields: FieldDef[] = [
 
 export function UsersTab() {
   const bank = useBank();
-  const formFields = fields.map((f) => (f.name === 'employeeId' && bank.id === 'nrb' ? { ...f, placeholder: 'e.g. NRB-1401' } : f));
+  const formFields = fields;
   const refs = useRefs();
   const roles = useCollection('roles');
   const regions = useCollection('regions');
   const departments = useCollection('departments');
+  const units = useCollection('org_units');
   const { user: me, switchUser } = useAuth();
   const confirm = useConfirm();
   const toast = useToast();
@@ -45,15 +62,17 @@ export function UsersTab() {
     return (rid ? regions.find((r) => r.id === rid)?.name : undefined) ?? '—';
   };
   const deptName = (u: User) => (u.departmentId ? departments.find((d) => d.id === u.departmentId)?.name : undefined) ?? '—';
+  const unitName = (u: User) => (u.unitId ? units.find((x) => x.id === u.unitId)?.name : undefined) ?? 'Unassigned';
 
   const columns: Column<User>[] = [
-    { key: 'employeeId', header: 'Account ID', width: '7rem', accessor: (u) => displayEID(u.employeeId, bank.id), render: (u) => <span className="truncate font-mono text-xs font-semibold text-navy-800">{displayEID(u.employeeId, bank.id)}</span> },
+    { key: 'employeeId', header: 'Account ID', width: '7.5rem', accessor: (u) => displayEID(u.employeeId, bank.id), render: (u) => <span className="truncate font-mono text-xs font-semibold text-navy-800">{displayEID(u.employeeId, bank.id)}</span> },
     { key: 'name', header: 'User', width: '11rem', render: (u) => <div className="min-w-0"><div className="truncate font-medium text-slate-800">{u.name}</div><div className="truncate text-[11px] text-slate-500">@{u.username} · {u.email}</div></div>, accessor: (u) => `${u.employeeId ?? ''} ${u.name} ${u.username} ${u.email} ${u.phone}` },
     { key: 'phone', header: 'Phone', width: '7rem', accessor: (u) => u.phone, render: (u) => <span className="truncate tabular-nums">{u.phone}</span> },
     { key: 'role', header: 'Role', width: '8rem', accessor: (u) => roles.find((r) => r.id === u.roleId)?.name ?? '', render: (u) => <span className="line-clamp-2 text-[11px]">{roles.find((r) => r.id === u.roleId)?.name ?? ''}</span> },
     { key: 'branch', header: 'Branch', width: '7.5rem', accessor: (u) => refs.branchName(u.branchId), render: (u) => <span className="line-clamp-2 text-[11px]">{refs.branchName(u.branchId)}</span> },
     { key: 'region', header: 'Region', width: '7.5rem', accessor: (u) => regionName(u), render: (u) => <span className="truncate text-[11px]">{regionName(u)}</span> },
     { key: 'department', header: 'Department', width: '8rem', accessor: (u) => deptName(u), render: (u) => <span className="line-clamp-2 text-[11px]">{deptName(u)}</span> },
+    { key: 'unit', header: 'Unit', width: '8rem', accessor: (u) => unitName(u), render: (u) => <span className="line-clamp-2 text-[11px]">{unitName(u)}</span> },
     { key: 'lastLoginAt', header: 'Last login', width: '9rem', align: 'right', accessor: (u) => u.lastLoginAt, render: (u) => formatDateTime(u.lastLoginAt) },
     { key: 'status', header: 'Status', width: '6.75rem', render: (u) => <StatusBadge status={u.status} /> },
   ];
@@ -61,6 +80,7 @@ export function UsersTab() {
     { key: 'role', label: 'Role', options: roles.map((r) => ({ value: r.id, label: r.name })), accessor: (u) => u.roleId },
     { key: 'region', label: 'Region', options: regions.map((r) => ({ value: r.id, label: r.name })), accessor: (u) => u.regionId || refs.branches.get(u.branchId)?.regionId || '' },
     { key: 'department', label: 'Department', options: departments.map((d) => ({ value: d.id, label: d.name })), accessor: (u) => u.departmentId ?? '' },
+    { key: 'unit', label: 'Unit', options: units.map((x) => ({ value: x.id, label: x.name })), accessor: (u) => u.unitId ?? '' },
     { key: 'branch', label: 'Branch', options: [...refs.branches.values()].map((b) => ({ value: b.id, label: b.name })), accessor: (u) => u.branchId },
     { key: 'status', label: 'Status', options: toOptions(['Active', 'Inactive', 'Locked']), accessor: (u) => u.status },
   ];
@@ -87,7 +107,7 @@ export function UsersTab() {
       nameOf={(u) => u.name}
       createLabel="Add user"
       modalSize="lg"
-      defaults={() => ({ status: 'Active', loginPassword: 'pass123', departmentId: departments[0]?.id })}
+      defaults={() => ({ status: 'Active', loginPassword: 'pass123', departmentId: departments[0]?.id, unitId: units.find((x) => x.departmentId === departments[0]?.id && x.status === 'Active')?.id })}
       deleteGuard={(u) => (u.id === me?.id ? 'You cannot delete your own account.' : isLastAdmin(u) ? 'At least one active administrator is required.' : undefined)}
       prepare={(v, existing) => {
         const username = String(v.username ?? existing?.username);
@@ -101,7 +121,8 @@ export function UsersTab() {
         if (existing && isLastAdmin(existing) && (v.roleId !== existing.roleId || v.status !== 'Active')) throw new Error('At least one active administrator is required.');
         const branch = v.branchId ? getItem('branches', String(v.branchId)) : undefined;
         const regionId = String(v.regionId || branch?.regionId || '');
-        const base = { ...(v as Partial<User>), employeeId, username, regionId };
+        const unit = validateUserUnit(v.departmentId ? String(v.departmentId) : undefined, v.unitId ? String(v.unitId) : undefined);
+        const base = { ...(v as Partial<User>), employeeId, username, regionId, departmentId: unit.departmentId, unitId: unit.id };
         return existing ? base : { ...base, failedAttempts: 0 };
       }}
       rowActions={[

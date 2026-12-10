@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlarmClock, CalendarCheck, CalendarX, MoreVertical, PhoneCall, PhoneForwarded, Plus } from 'lucide-react';
+import { AlarmClock, CalendarCheck, CalendarX, MoreVertical, PhoneCall, PhoneForwarded, Plus, Undo2 } from 'lucide-react';
 import type { CallSchedule } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
@@ -12,6 +12,8 @@ import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeli
 import { KpiGrid, LoanCell, useAct, useConfirm, useRmData } from '../../components/rm/ui';
 import type { FieldDef } from '../../components/forms/types';
 import { useRefs } from '../../hooks/useData';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { rescheduleCall, scheduleCall, setCallScheduleStatus } from '../../services/rmOps';
 import { CALL_PURPOSES, PRIORITY_RANK, TASK_PRIORITIES, isLiveLoan } from '../../services/rmEngine';
 import { addDays, formatDateTime, todayISO } from '../../utils/format';
@@ -26,6 +28,7 @@ export function CallScheduleTab() {
   const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const [params, setParams] = useSearchParams();
   const today = todayISO();
   const [form, setForm] = useState(false);
@@ -106,14 +109,15 @@ export function CallScheduleTab() {
                 <PhoneCall size={15} />
               </button>
             )}
-            {(s.status === 'Scheduled' || s.status === 'Missed') && (
+            {(s.status === 'Scheduled' || s.status === 'Missed' || describeStepBack('callSchedule', s.id)) && (
               <PopoverMenu
                 trigger={({ toggle, ref }) => <button ref={ref} type="button" className="btn-icon" aria-label="Call actions" title="More actions" onClick={(e) => { e.stopPropagation(); toggle(); }}><MoreVertical size={15} /></button>}
                 items={[
                   { label: 'Record call outcome', hidden: s.status !== 'Scheduled', onClick: () => setRecord(s) },
-                  { label: 'Reschedule', onClick: () => setResched(s) },
+                  { label: 'Reschedule', hidden: s.status !== 'Scheduled' && s.status !== 'Missed', onClick: () => setResched(s) },
                   { label: 'Mark as missed', hidden: s.status !== 'Scheduled' || new Date(s.scheduledFor).getTime() > now, onClick: async () => { const r = await confirm({ title: 'Mark call as missed', message: `${refs.loanAccount(s.loanId)} · ${formatDateTime(s.scheduledFor)}`, confirmLabel: 'Mark missed', remarks: { label: 'Reason', required: true } }); if (r !== null) act(() => setCallScheduleStatus(s.id, 'Missed', r), 'Call marked missed'); } },
                   { label: 'Cancel call', danger: true, divider: true, hidden: s.status !== 'Scheduled', onClick: async () => { const r = await confirm({ title: 'Cancel scheduled call', message: `${refs.loanAccount(s.loanId)} · ${formatDateTime(s.scheduledFor)}`, danger: true, confirmLabel: 'Cancel call', remarks: { label: 'Reason', required: true } }); if (r !== null) act(() => setCallScheduleStatus(s.id, 'Cancelled', r), 'Call cancelled'); } },
+                  { label: 'Step back one stage', icon: <Undo2 size={14} />, hidden: !describeStepBack('callSchedule', s.id), onClick: () => void stepBack('callSchedule', s.id, refs.loanAccount(s.loanId)) },
                 ]}
               />
             )}

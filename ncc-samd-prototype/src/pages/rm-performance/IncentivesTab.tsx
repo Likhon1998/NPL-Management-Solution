@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { BadgeCheck, Calculator, CircleDollarSign, FileClock, Hourglass, MoreVertical, Save } from 'lucide-react';
+import { BadgeCheck, Calculator, CircleDollarSign, FileClock, Hourglass, MoreVertical, Save, Undo2 } from 'lucide-react';
 import type { Incentive } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
@@ -10,6 +10,8 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeline';
 import { Banner, KpiGrid, KV, Section, useAct, useCan, useConfirm, useRmData } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { useDataScope } from '../../hooks/useDataScope';
 import { filterByRmId } from '../../services/dataScope';
 import { approveIncentive, calculateIncentives, getIncentiveConfig, markIncentivePaid, rejectIncentive, saveIncentiveConfig, submitIncentive } from '../../services/rmOps';
@@ -26,6 +28,7 @@ export function IncentivesTab() {
   const act = useAct();
   const can = useCan();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const scope = useDataScope();
   const incentives = filterByRmId(useCollection('incentives'), scope);
   const configs = useCollection('incentive_configs');
@@ -140,6 +143,7 @@ export function IncentivesTab() {
               { label: canApprove ? 'Approve' : 'Approve (needs approver role)', hidden: i.status !== 'Pending Approval', disabled: !canApprove, onClick: async () => { const r = await confirm({ title: 'Approve incentive', message: `${refs.rmName(i.rmId)} · ${monthLabel(i.period)} · ${formatBDT(i.incentiveAmount)}`, confirmLabel: 'Approve', remarks: { label: 'Remarks (optional)' } }); if (r !== null) act(() => approveIncentive(i.id, r), 'Incentive approved'); } },
               { label: 'Return for recalculation', hidden: i.status !== 'Pending Approval', disabled: !canApprove, onClick: async () => { const r = await confirm({ title: 'Return incentive', message: `${refs.rmName(i.rmId)} · ${monthLabel(i.period)}`, confirmLabel: 'Return', remarks: { label: 'Reason', required: true } }); if (r !== null) act(() => rejectIncentive(i.id, r), 'Incentive returned'); } },
               { label: canApprove ? 'Mark as paid' : 'Mark as paid (needs approver role)', hidden: i.status !== 'Approved', disabled: !canApprove, onClick: () => setPay(i) },
+              { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('incentive', i.id), onClick: () => void stepBack('incentive', i.id, `${refs.rmName(i.rmId)} · ${i.period}`) },
             ]}
           />
         )}

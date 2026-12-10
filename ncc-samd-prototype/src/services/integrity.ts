@@ -26,11 +26,12 @@ export interface IntegrityReport {
 type Rec = Record<string, unknown> & { id: string };
 
 const COUNTED: CollectionName[] = [
-  'regions', 'branches', 'departments', 'users', 'rms', 'panel_lawyers', 'customers', 'loans', 'collaterals', 'ptps', 'recoveries', 'calls', 'visits',
+  'regions', 'branches', 'departments', 'org_units', 'users', 'rms', 'panel_lawyers', 'customers', 'loans', 'collaterals', 'ptps', 'recoveries', 'parking_entries', 'calls', 'visits',
   'legal_cases', 'legal_notices', 'write_offs', 'settlements', 'restructurings', 'comm_logs', 'reminders', 'jobs', 'audit_logs', 'dpd_history', 'early_warnings', 'cbs_imports',
   'rm_tasks', 'allocations', 'call_schedules', 'incentive_configs', 'incentives', 'escalations', 'attachments',
-  'bot_call_logs', 'repayment_scores', 'write_off_expenses', 'write_off_followups', 'write_off_imports', 'collateral_valuations',
+  'bot_call_logs', 'repayment_scores', 'write_off_expenses', 'write_off_followups', 'write_off_imports', 'rm_assignment_imports', 'collateral_valuations',
   'law_chambers', 'newspapers', 'valuation_vendors', 'security_types', 'insurance_companies', 'reschedule_templates', 'recovery_configs', 'unified_comm_logs',
+  'rescheduled_loan_inputs', 'rescheduled_loan_imports',
 ];
 
 export function runIntegrityChecks(get: Accessor): IntegrityReport {
@@ -80,8 +81,25 @@ export function runIntegrityChecks(get: Accessor): IntegrityReport {
   ref('user-branch', 'Every user references an existing branch', 'users', 'branchId', branches, true);
   ref('user-region', 'Every user with a region references an existing region', 'users', 'regionId', regions, true);
   ref('user-department', 'Every user with a department references an existing department', 'users', 'departmentId', idSet('departments'), true);
+  ref('user-unit', 'Every user with a unit references an existing organizational unit', 'users', 'unitId', idSet('org_units'), true);
   ref('dept-region', 'Departments assigned to a region reference an existing region', 'departments', 'regionId', regions, true);
   ref('dept-branch', 'Departments assigned to a branch reference an existing branch', 'departments', 'branchId', branches, true);
+  ref('unit-department', 'Every organizational unit belongs to an existing department', 'org_units', 'departmentId', idSet('departments'));
+  ref('unit-region', 'Units assigned to a region reference an existing region', 'org_units', 'regionId', regions, true);
+  ref('unit-branch', 'Units assigned to a branch reference an existing branch', 'org_units', 'branchId', branches, true);
+  ref('unit-head', 'Units with a head reference an existing user', 'org_units', 'headUserId', users, true);
+  custom('user-unit-department', 'A user assigned to a unit sits in that unit\'s department', () => {
+    const units = new Map(all('org_units').map((u) => [u.id, u]));
+    const rows = all('users').filter((u) => u.unitId);
+    const failures: string[] = [];
+    for (const u of rows) {
+      const unit = units.get(u.unitId as string);
+      if (unit && u.departmentId && unit.departmentId !== u.departmentId) {
+        failures.push(`${u.id}: unit ${String(u.unitId)} belongs to department ${String(unit.departmentId)}, user is in ${String(u.departmentId)}`);
+      }
+    }
+    return { checked: rows.length, failures };
+  });
   ref('ucomm-loan', 'Unified comm logs with a loan reference link to a loan', 'unified_comm_logs', 'loanId', loans, true);
   ref('ucomm-customer', 'Unified comm logs with a customer reference link to a customer', 'unified_comm_logs', 'customerId', customers, true);
   const loanChildren: [string, string, CollectionName][] = [
@@ -95,6 +113,7 @@ export function runIntegrityChecks(get: Accessor): IntegrityReport {
     ['settlement-loan', 'Settlement proposals link to a loan', 'settlements'],
     ['writeoff-loan', 'Write-off records link to a loan', 'write_offs'],
     ['restructuring-loan', 'Rescheduling proposals link to a loan', 'restructurings'],
+    ['rescheduled-input-loan', 'Manually entered rescheduled-loan records link to a loan', 'rescheduled_loan_inputs'],
     ['comm-loan', 'Communication logs link to a loan', 'comm_logs'],
     ['reminder-loan', 'Reminders link to a loan', 'reminders'],
     ['dpd-loan', 'DPD history snapshots link to a loan', 'dpd_history'],

@@ -13,20 +13,24 @@ import { AGEING_BUCKETS, ageingBucket, CLASSIFICATIONS } from '../../utils/class
 import { formatBDT } from '../../utils/format';
 import { LOAN_SIZE_BANDS, loanSizeBand } from '../../utils/loanSize';
 import { lookupOptions, toOptions } from '../../utils/options';
+import { resolveSubProduct, subProductFilterOptions } from '../../utils/subProduct';
 import { isLiveLoan } from '../../services/derived';
 import { reclassify } from '../../services/loanOps';
 import { getItem } from '../../services/storage';
 import { loanDetailsPath } from '../../components/monitoring/links';
 import { RecordRecoveryModal } from './RecordRecoveryModal';
 import { LoanFormModal } from './loanForm';
+import { RmDetailsCell, RmDetailsPanel, rmDetailsText } from '../../components/loan/RmDetails';
+import { useDataScope } from '../../hooks/useDataScope';
 
-type View = 'all' | 'live' | 'overdue' | 'sma' | 'npl';
+type View = 'all' | 'live' | 'overdue' | 'sma' | 'npl' | 'closed';
 const VIEWS: { key: View; label: string; test: (l: Loan) => boolean }[] = [
   { key: 'all', label: 'All accounts', test: () => true },
   { key: 'live', label: 'Live', test: isLiveLoan },
   { key: 'overdue', label: 'Overdue', test: (l) => isLiveLoan(l) && l.overdue > 0 },
   { key: 'sma', label: 'SMA', test: (l) => isLiveLoan(l) && l.classification === 'SMA' },
   { key: 'npl', label: 'NPL (SS / DF / BL)', test: (l) => isLiveLoan(l) && ['Sub-Standard', 'Doubtful', 'Bad/Loss'].includes(l.classification) },
+  { key: 'closed', label: 'Closed', test: (l) => l.status === 'Closed' },
 ];
 
 const BORROWER_TYPES = ['Corporate', 'SME', 'Retail', 'Cards'];
@@ -35,6 +39,7 @@ const BORROWER_TYPES = ['Corporate', 'SME', 'Retail', 'Cards'];
 export function LoanAccountsTab() {
   const loans = useVisibleLoans();
   const refs = useRefs();
+  const scope = useDataScope();
   const toast = useToast();
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState<View>((VIEWS.find((v) => v.key === params.get('view'))?.key ?? 'all') as View);
@@ -56,7 +61,7 @@ export function LoanAccountsTab() {
 
   const initial = useMemo(() => {
     const m: Record<string, string> = {};
-    (['region', 'branch', 'product', 'btype', 'lsize', 'rm', 'bucket', 'class'] as const).forEach((k) => {
+    (['region', 'branch', 'product', 'sub', 'btype', 'lsize', 'rm', 'bucket', 'class'] as const).forEach((k) => {
       const v = params.get(k);
       if (v) m[k] = v;
     });
@@ -64,7 +69,7 @@ export function LoanAccountsTab() {
     // read once per mount; the table is re-keyed when the incoming filters change
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const tableKey = ['region', 'branch', 'product', 'btype', 'lsize', 'rm', 'bucket', 'class', 'view'].map((k) => params.get(k) ?? '').join('|');
+  const tableKey = ['region', 'branch', 'product', 'sub', 'btype', 'lsize', 'rm', 'bucket', 'class', 'view'].map((k) => params.get(k) ?? '').join('|');
 
   const data = useMemo(() => loans.filter(VIEWS.find((v) => v.key === view)!.test), [loans, view]);
   const count = (v: View) => loans.filter(VIEWS.find((x) => x.key === v)!.test).length;
@@ -78,8 +83,9 @@ export function LoanAccountsTab() {
     { key: 'borrower', header: 'Borrower', width: '9rem', accessor: (l) => refs.customerName(l.customerId), render: (l) => <span className="line-clamp-2 font-medium text-slate-800">{refs.customerName(l.customerId)}</span> },
     { key: 'btype', header: 'Type', width: '6.5rem', accessor: (l) => `${btype(l)}${l.retailType ? ` · ${l.retailType}` : ''}`, render: (l) => <span className="line-clamp-2 text-[11px]">{`${btype(l)}${l.retailType ? ` · ${l.retailType}` : ''}`}</span> },
     { key: 'product', header: 'Product', width: '7rem', render: (l) => <span className="line-clamp-2 text-[11px]">{l.product}</span> },
+    { key: 'subProduct', header: 'Sub-product', width: '8rem', accessor: (l) => resolveSubProduct(l), render: (l) => <span className="line-clamp-2 text-[11px]" data-sub-product={resolveSubProduct(l)}>{resolveSubProduct(l)}</span> },
     { key: 'branch', header: 'Branch', width: '7rem', accessor: (l) => refs.branchName(l.branchId), render: (l) => <span className="line-clamp-2 text-[11px]">{refs.branchName(l.branchId)}</span> },
-    { key: 'rm', header: 'RM', width: '7rem', accessor: (l) => refs.rmName(l.rmId), render: (l) => <span className="line-clamp-2 text-[11px]">{refs.rmName(l.rmId) || 'Unassigned'}</span> },
+    { key: 'rm', header: 'RM', width: '9.5rem', accessor: (l) => rmDetailsText(l.rmId ? refs.rms.get(l.rmId) : undefined, l.rmId), render: (l) => <RmDetailsCell rmId={l.rmId} /> },
     { key: 'principal', header: 'Principal', width: '6.5rem', ...money((l) => l.principalOutstanding) },
     { key: 'interest', header: 'Interest', width: '5.75rem', ...money((l) => l.interest) },
     { key: 'penal', header: 'Penal', width: '5.5rem', ...money((l) => l.penalInterest) },
@@ -97,6 +103,7 @@ export function LoanAccountsTab() {
     { key: 'region', label: 'Region', options: [...refs.regions.values()].map((r) => ({ value: r.id, label: r.name })), accessor: (l) => refs.branches.get(l.branchId)?.regionId },
     { key: 'branch', label: 'Branch', options: [...refs.branches.values()].map((b) => ({ value: b.id, label: b.name })), accessor: (l) => l.branchId },
     { key: 'product', label: 'Product', options: lookupOptions('Loan Product'), accessor: (l) => l.product },
+    { key: 'sub', label: 'Sub-product', options: subProductFilterOptions(data), accessor: (l) => resolveSubProduct(l) },
     { key: 'btype', label: 'Borrower type', options: toOptions(BORROWER_TYPES), accessor: btype },
     { key: 'lsize', label: 'Loan size', options: toOptions([...LOAN_SIZE_BANDS]), accessor: (l) => loanSizeBand(l.sanctionAmount) },
     { key: 'rm', label: 'RM', options: [...refs.rms.values()].map((r) => ({ value: r.id, label: r.name })), accessor: (l) => l.rmId },
@@ -106,6 +113,11 @@ export function LoanAccountsTab() {
 
   return (
     <>
+      {scope.mode === 'rm' && scope.selfRmId && (
+        <div className="mb-3">
+          <RmDetailsPanel rmId={scope.selfRmId} title="RM details" />
+        </div>
+      )}
       <div className="mb-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Quick view">
         {VIEWS.map((v) => (
           <button key={v.key} type="button" onClick={() => selectView(v.key)} className={cn('rounded-full border px-3 py-1 text-xs font-medium transition', view === v.key ? 'border-navy-700 bg-navy-700 text-white' : 'border-slate-300 bg-white text-slate-600 hover:border-navy-400')}>
@@ -120,7 +132,7 @@ export function LoanAccountsTab() {
         filters={filters}
         initialFilters={initial}
         searchPlaceholder="Search by borrower name, CIF or account number…"
-        searchText={(l) => `${refs.customerName(l.customerId)} ${refs.customers.get(l.customerId)?.cif ?? ''} ${l.accountNo}`}
+        searchText={(l) => `${refs.customerName(l.customerId)} ${refs.customers.get(l.customerId)?.cif ?? ''} ${l.accountNo} ${l.product} ${resolveSubProduct(l)} ${rmDetailsText(l.rmId ? refs.rms.get(l.rmId) : undefined, l.rmId)}`}
         exportName="loan_accounts"
         exportModule="Loan Monitoring"
         defaultSort={{ key: 'dpd', dir: 'desc' }}

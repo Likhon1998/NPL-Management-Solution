@@ -5,8 +5,9 @@
 import type { AuditLog, BaseEntity, CollectionMap, CollectionName, FieldHistory } from '../types';
 import { COLLECTION_META, describeRecord } from '../data/collections';
 import { generateId } from '../utils/id';
-import { appendMany, deleteItem, getAll, getItem, setItem } from './storage';
+import { appendMany, deleteItem, getAll, getItem, setAll, setItem } from './storage';
 import { getActor, SYSTEM_ACTOR, type Actor } from './session';
+import { noteWorkflowChange } from './workflowTrail';
 
 export interface WriteOptions {
   /** Attribute the change to the system scheduler instead of the logged-in user */
@@ -21,7 +22,43 @@ export interface WriteOptions {
   skipHooks?: boolean;
 }
 
-const IGNORED_FIELDS = new Set(['id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy', 'loginPassword']);
+const IGNORED_FIELDS = new Set(['id', 'createdAt', 'updatedAt', 'createdBy', 'updatedBy']);
+const SECRET_FIELDS = new Set(['loginPassword', 'password', 'dataUrl']);
+
+function redactSecret(field: string, value: unknown): unknown {
+  if (!SECRET_FIELDS.has(field)) return value;
+  return value === undefined || value === null || value === '' ? value : '[redacted]';
+}
+
+function redactRecord(value: unknown): unknown {
+  if (!value || typeof value !== 'object') return value;
+  if (Array.isArray(value)) return value.map(redactRecord);
+  const out: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+    out[key] = SECRET_FIELDS.has(key) ? redactSecret(key, item) : redactRecord(item);
+  }
+  return out;
+}
+
+/** Strip secret values from audit snapshots written before redaction was applied. */
+export function sanitizeAuditSecrets(): void {
+  const logs = getAll('audit_logs');
+  let changed = false;
+  const next = logs.map((log) => {
+    const before = log.before === undefined ? undefined : redactRecord(log.before);
+    const after = log.after === undefined ? undefined : redactRecord(log.after);
+    const secretField = (log.fieldChanged ?? '').split(',').map((s) => s.trim()).some((f) => SECRET_FIELDS.has(f));
+    const oldValue = secretField && log.oldValue && log.oldValue !== '[redacted]' ? '[redacted]' : log.oldValue;
+    const newValue = secretField && log.newValue && log.newValue !== '[redacted]' ? '[redacted]' : log.newValue;
+    if (JSON.stringify(before) !== JSON.stringify(log.before) || JSON.stringify(after) !== JSON.stringify(log.after) || oldValue !== log.oldValue || newValue !== log.newValue) {
+      changed = true;
+      return { ...log, before, after, oldValue, newValue };
+    }
+    return log;
+  });
+  // Direct write keeps the cleanup out of the audit trail and avoids recursion.
+  if (changed) setAll('audit_logs', next);
+}
 
 function actorFor(opts?: WriteOptions): Actor {
   return opts?.system ? SYSTEM_ACTOR : getActor();
@@ -92,8 +129,8 @@ export function createAuditLog(input: AuditInput): void {
     oldValue,
     newValue,
     description: input.description,
-    before: input.before,
-    after: input.after,
+    before: input.before === undefined ? undefined : redactRecord(input.before),
+    after: input.after === undefined ? undefined : redactRecord(input.after),
     ip: fakeIp(actor.id),
   };
   appendMany('audit_logs', [entry]);
@@ -144,7 +181,7 @@ export function createRecord<K extends CollectionName>(
   } as CollectionMap[K];
   setItem(collection, record);
   const meta = COLLECTION_META[collection];
-  if (!meta.noAudit && !opts?.silent) {
+  if (!meta.noAudit) {
     writeAudit({
       module: meta.module,
       action: opts?.action ?? 'CREATE',
@@ -177,14 +214,17 @@ export function updateRecord<K extends CollectionName>(
   for (const [field, newValue] of Object.entries(patch)) {
     if (IGNORED_FIELDS.has(field)) continue;
     const oldValue = (before as unknown as Record<string, unknown>)[field];
-    if (stringify(oldValue) !== stringify(newValue)) changed.push({ field, oldValue, newValue });
+    if (stringify(oldValue) !== stringify(newValue)) {
+      changed.push({ field, oldValue: redactSecret(field, oldValue), newValue: redactSecret(field, newValue) });
+    }
   }
 
   const after = { ...before, ...patch, id: before.id, updatedAt: now, updatedBy: actor.id } as CollectionMap[K];
   setItem(collection, after);
+  changed.forEach((c) => noteWorkflowChange(collection, id, c.field, c.oldValue, opts?.action));
 
   const meta = COLLECTION_META[collection];
-  if (!meta.noAudit && !opts?.silent && changed.length) {
+  if (!meta.noAudit && changed.length) {
     const histExisting = getAll('field_history');
     let seq = histExisting.length ? Math.max(...histExisting.map((h) => parseInt(h.id.split('-')[1] ?? '0', 10))) : 0;
     const rows: FieldHistory[] = changed.map((c) => {
@@ -230,7 +270,7 @@ export function removeRecord<K extends CollectionName>(collection: K, id: string
   const actor = actorFor(opts);
   const ok = deleteItem(collection, id);
   const meta = COLLECTION_META[collection];
-  if (ok && !meta.noAudit && !opts?.silent) {
+  if (ok && !meta.noAudit) {
     writeAudit({
       module: meta.module,
       action: opts?.action ?? 'DELETE',
@@ -248,13 +288,19 @@ export function removeRecord<K extends CollectionName>(collection: K, id: string
   return ok;
 }
 
-/** Create a user-facing notification (shown in the notification drawer). */
+/** Create a user-facing notification (shown in the notification drawer / supervisor pop-ups). */
 export function pushNotification(n: {
   title: string;
   message: string;
   type?: 'Info' | 'Warning' | 'Critical' | 'Success';
   route?: string;
   source?: string;
+  audience?: import('../types').NotificationAudience;
+  userId?: string;
+  popup?: boolean;
+  activityKind?: import('../types').RmActivityKind;
+  rmId?: string;
+  loanId?: string;
 }) {
   return createRecord(
     'notifications',
@@ -265,6 +311,13 @@ export function pushNotification(n: {
       route: n.route ?? '/',
       source: n.source ?? 'System',
       read: false,
+      audience: n.audience ?? 'All',
+      userId: n.userId,
+      popup: n.popup ?? false,
+      popupDismissed: false,
+      activityKind: n.activityKind,
+      rmId: n.rmId,
+      loanId: n.loanId,
     },
     { silent: true, system: true },
   );

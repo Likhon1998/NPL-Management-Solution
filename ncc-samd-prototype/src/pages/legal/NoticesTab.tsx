@@ -1,4 +1,4 @@
-import { Send } from 'lucide-react';
+import { Send, Undo2 } from 'lucide-react';
 import type { LegalNotice } from '../../types';
 import { CrudView } from '../../components/tables/CrudView';
 import type { Column, FilterDef } from '../../components/tables/DataTable';
@@ -8,9 +8,12 @@ import { useAuth } from '../../hooks/useAuth';
 import { useRefs } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
 import { updateRecord } from '../../services/repository';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { addDays, formatDate, todayISO } from '../../utils/format';
 import { lawyerOptions, loanOptions, toOptions } from '../../utils/options';
 import { getItem } from '../../services/storage';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 export const NOTICE_TYPES = ['Demand Notice', 'Legal Notice (Pre-suit)', 'Section 138 Notice', 'Auction Notice', 'Final Reminder Notice'];
 const DELIVERY = ['Draft', 'Issued', 'Served', 'Returned'];
@@ -29,6 +32,7 @@ export function NoticesTab() {
   const toast = useToast();
   const { can } = useAuth();
   const canEditLegal = can('legal', 'create') || can('legal', 'edit');
+  const stepBack = useStepBack();
   const columns: Column<LegalNotice>[] = [
     { key: 'noticeType', header: 'Notice type', render: (n) => <span className="font-medium text-slate-800">{n.noticeType}</span> },
     { key: 'loan', header: 'Borrower / loan', accessor: (n) => refs.loanLabel(n.loanId), render: (n) => <div><div className="font-medium">{refs.loanCustomer(n.loanId)}</div><div className="text-[11px] text-slate-500">{refs.loanAccount(n.loanId)}</div></div> },
@@ -40,6 +44,7 @@ export function NoticesTab() {
   const filters: FilterDef<LegalNotice>[] = [
     { key: 'type', label: 'Type', options: toOptions(NOTICE_TYPES), accessor: (n) => n.noticeType },
     { key: 'delivery', label: 'Delivery', options: toOptions(DELIVERY), accessor: (n) => n.deliveryStatus },
+    assignedRmFilter(refs.rms.values(), (n) => refs.loans.get(n.loanId)?.rmId),
   ];
   return (
     <CrudView
@@ -76,6 +81,13 @@ export function NoticesTab() {
             updateRecord('legal_notices', n.id, { deliveryStatus: 'Served' }, { action: 'NOTICE_SERVED', description: `${n.noticeType} served` });
             toast.success('Notice marked as served');
           },
+        },
+        {
+          label: 'Step back one stage',
+          icon: <Undo2 size={15} />,
+          hidden: (n) => !describeStepBack('notice', n.id),
+          disabledReason: () => (!canEditLegal ? 'Requires Create or Edit on Legal' : undefined),
+          onClick: (n) => void stepBack('notice', n.id, n.noticeType),
         },
       ]}
     />

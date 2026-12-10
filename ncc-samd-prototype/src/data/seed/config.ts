@@ -1,9 +1,11 @@
 import type {
+  BankReportTemplate,
   CommRule,
   ComplianceItem,
   Gateway,
   Holiday,
   Job,
+  LetterTemplate,
   Lookup,
   MessageTemplate,
   Parameter,
@@ -12,6 +14,33 @@ import type {
 } from '../../types';
 import { seedId } from '../../utils/id';
 import { base, rel } from './base';
+
+/** Mirrors reportEngine REPORT_CATALOG – kept here to avoid seed↔service circular imports. */
+const BANK_REPORT_SEED: { type: string; group: string; description: string }[] = [
+  { type: 'Dynamic Recovery Report', group: 'Recovery & collection', description: 'Collections by any dimension, or the receipt-level list, with collection vs target and variance.' },
+  { type: 'Dynamic Write-Off Recovery Report', group: 'Recovery & collection', description: 'Recoveries made after a loan was written off, against the written-off amount.' },
+  { type: 'Recovery Report', group: 'Recovery & collection', description: 'Month-wise collection vs target with variance, achievement, cumulative recovery and recovery effectiveness.' },
+  { type: 'Top RM Performance', group: 'Recovery & collection', description: 'Recovery Managers ranked by collection with target, variance, calls, visits and PTP results.' },
+  { type: 'Dynamic Call Report', group: 'Field & call activity', description: 'Call logs by outcome, RM, branch, month and more.' },
+  { type: 'Dynamic Visit Report', group: 'Field & call activity', description: 'Field visits with GPS verification and borrower-met results.' },
+  { type: 'Dynamic BOT Call Report', group: 'Field & call activity', description: 'Automated (BOT) call reminders: delivery status, source and failures.' },
+  { type: 'Dynamic Case Report', group: 'Legal', description: 'Legal cases by court, district, type, stage, lawyer or branch with costs and recovery since filing.' },
+  { type: 'Classified Loan List', group: 'Classified loans', description: 'All Sub-Standard / Doubtful / Bad-Loss loans as of the end date with provision required.' },
+  { type: 'Existing CL List', group: 'Classified loans', description: 'Loans already classified at the opening date and where they stand now.' },
+  { type: 'Global CL List', group: 'Classified loans', description: 'Classified borrowers consolidated across every branch and facility (bank-wide exposure).' },
+  { type: 'CL Reporting', group: 'Classified loans', description: 'Classification statement: opening vs closing by category with provision required (bank SAM format).' },
+  { type: 'Probable Write-Off Loan', group: 'Classified loans', description: 'Bad/Loss loans that meet the write-off DPD rule with provision, security and legal status.' },
+  { type: "Director's Loan List", group: 'Portfolio', description: 'Facilities of borrowers linked to a bank director / related party.' },
+  { type: 'Rescheduled Account List', group: 'Portfolio', description: 'Rescheduled and restructured accounts with their new terms.' },
+  { type: 'Recovery Performance', group: 'Performance', description: 'Department scorecard for the bank and for each region.' },
+  { type: 'Loan Portfolio', group: 'Portfolio', description: 'Every loan with balances, DPD and classification.' },
+  { type: 'Classification Summary', group: 'Portfolio', description: 'Accounts, outstanding and provision by classification.' },
+  { type: 'Recovery Collection', group: 'Recovery & collection', description: 'Receipt-level collection list.' },
+  { type: 'Branch Performance', group: 'Performance', description: 'Branch-wise portfolio, NPL ratio and recovery.' },
+  { type: 'PTP Performance', group: 'Performance', description: 'Promise-to-pay results by Recovery Manager.' },
+  { type: 'Legal Case Status', group: 'Legal', description: 'Case-level status listing.' },
+  { type: 'Collateral Coverage', group: 'Portfolio', description: 'Security cover and shortfall per loan.' },
+];
 
 /* ------------------------------- Parameters ------------------------------- */
 const PARAMS: [string, string, string, string, Parameter['dataType'], string][] = [
@@ -144,6 +173,69 @@ export function buildTemplates(): MessageTemplate[] {
     ['BOT Call Script – PTP Follow-up', 'BOT Call', 'English', '', 'Hello {{customerName}}. This is an automated call from NCC Bank regarding your promise to pay on {{dueDate}} for account {{accountNo}}. Press 1 to confirm. '],
   ];
   return defs.map((d, i) => ({ ...base('templates', i + 1, 250), name: d[0], channel: d[1], language: d[2], subject: d[3], body: d[4], status: 'Active' as const }));
+}
+
+export function buildLetterTemplates(): LetterTemplate[] {
+  const defs: [string, LetterTemplate['letterType'], LetterTemplate['language'], LetterTemplate['recipientMode'], string, string][] = [
+    [
+      '1st Reminder Letter – English',
+      '1st Reminder',
+      'English',
+      'Borrower',
+      'First Reminder – Loan Account {{accountNo}}',
+      'Dear {{customerName}},\n\nThis is a polite reminder that your loan account {{accountNo}} (CIF {{cif}}) maintained with {{branchName}} branch currently shows an overdue amount of {{overdueAmount}} ({{dpd}} days past due). Total outstanding stands at {{outstanding}}.\n\nKindly arrange payment at the earliest at your servicing branch or contact your Recovery Manager {{rmName}} ({{rmPhone}}).\n\nThis letter is issued without prejudice to the Bank’s rights and remedies.\n\nYours faithfully,\nSpecial Asset Management Division',
+    ],
+    [
+      '2nd Reminder Letter – English',
+      '2nd Reminder',
+      'English',
+      'Borrower',
+      'Second Reminder – Loan Account {{accountNo}}',
+      'Dear {{customerName}},\n\nDespite our earlier reminder, overdue of {{overdueAmount}} remains unpaid on loan account {{accountNo}} (classification: {{classification}}). Outstanding is {{outstanding}}.\n\nPlease settle within 15 (fifteen) days of receipt of this letter. Failure may lead to intensified recovery measures including legal notice.\n\nContact {{rmName}} on {{rmPhone}} or visit {{branchName}} branch.\n\nYours faithfully,\nSpecial Asset Management Division',
+    ],
+    [
+      'Final Reminder Letter – English',
+      'Final Reminder',
+      'English',
+      'Borrower',
+      'Final Reminder Before Legal Action – {{accountNo}}',
+      'Dear {{customerName}},\n\nFINAL NOTICE: Loan account {{accountNo}} remains overdue for {{dpd}} days with overdue {{overdueAmount}} and outstanding {{outstanding}}.\n\nUnless full payment / acceptable settlement proposal is received within 7 (seven) days, the Bank may initiate legal proceedings including referral to Artha Rin Adalat without further notice.\n\nAddress for correspondence: {{customerAddress}}.\n\nYours faithfully,\nSpecial Asset Management Division',
+    ],
+    [
+      '১ম রিমাইন্ডার চিঠি – বাংলা',
+      '1st Reminder',
+      'Bangla',
+      'Borrower',
+      'প্রথম রিমাইন্ডার – ঋণ হিসাব {{accountNo}}',
+      'প্রিয় {{customerName}},\n\nএই চিঠির মাধ্যমে জানানো যাচ্ছে যে আপনার ঋণ হিসাব {{accountNo}} (CIF {{cif}}) এ {{overdueAmount}} টাকা বকেয়া রয়েছে ({{dpd}} দিন অতিবাহিত)। মোট বকেয়া {{outstanding}}।\n\nঅনুগ্রহ করে অবিলম্বে {{branchName}} শাখায় পরিশোধ করুন অথবা রিকভারি ম্যানেজার {{rmName}} ({{rmPhone}}) এর সাথে যোগাযোগ করুন।\n\nবিনীত,\nবিশেষ সম্পদ ব্যবস্থাপনা বিভাগ',
+    ],
+    [
+      'Guarantor Notice – English',
+      'Guarantor Notice',
+      'English',
+      'Guarantor',
+      'Notice to Guarantor – Loan {{accountNo}}',
+      'Dear {{guarantorName}},\n\nYou stood as guarantor for borrower {{customerName}} against loan account {{accountNo}}. The account is {{dpd}} days overdue with overdue {{overdueAmount}} and outstanding {{outstanding}}.\n\nAs guarantor you are jointly and severally liable. Kindly urge the borrower to regularise the account or contact {{rmName}} ({{rmPhone}}) at {{branchName}} branch within 15 days.\n\nYours faithfully,\nSpecial Asset Management Division',
+    ],
+    [
+      'Borrower + Guarantor Pack – English',
+      '2nd Reminder',
+      'English',
+      'Borrower And Guarantor',
+      'Reminder Pack – Loan {{accountNo}}',
+      'Dear {{recipientName}},\n\nThis reminder concerns loan account {{accountNo}} of {{customerName}}. Overdue: {{overdueAmount}}. Outstanding: {{outstanding}}. DPD: {{dpd}}. Classification: {{classification}}.\n\nPlease arrange immediate regularisation through {{branchName}} branch or Recovery Manager {{rmName}} ({{rmPhone}}).\n\nReference: {{referenceNo}} · Date: {{letterDate}}\n\nYours faithfully,\nSpecial Asset Management Division',
+    ],
+  ];
+  return defs.map((d, i) => ({
+    ...base('letter_templates', i + 1, 200),
+    name: d[0],
+    letterType: d[1],
+    language: d[2],
+    recipientMode: d[3],
+    subject: d[4],
+    body: d[5],
+    status: 'Active' as const,
+  }));
 }
 
 export function buildGateways(): Gateway[] {
@@ -286,8 +378,48 @@ export function buildCampaigns(): BotCampaign[] {
 
 export function buildSavedReports(): SavedReport[] {
   return [
-    { ...base('saved_reports', 1, 30), name: 'Monthly NPL Classification Report', reportType: 'Classification Summary', description: 'All classified loans grouped by category.', from: undefined, to: undefined, classification: '', branchId: '' },
-    { ...base('saved_reports', 2, 22), name: 'Dhaka Branches – Recovery Collection (Last 90 days)', reportType: 'Recovery Collection', description: 'Collections for Dhaka region branches.', from: rel(-90), to: rel(0), classification: '', branchId: seedId('branches', 1) },
-    { ...base('saved_reports', 3, 10), name: 'Bad/Loss Accounts Watchlist', reportType: 'Loan Portfolio', description: 'Loan portfolio filtered to Bad/Loss.', from: undefined, to: undefined, classification: 'Bad/Loss', branchId: '' },
+    { ...base('saved_reports', 1, 30), name: 'Monthly NPL Classification Report', reportType: 'Classification Summary', description: 'All classified loans grouped by category.', from: undefined, to: undefined, classification: '', branchId: '', templateCode: 'SAM-RPT-018' },
+    { ...base('saved_reports', 2, 22), name: 'Dhaka Branches – Recovery Collection (Last 90 days)', reportType: 'Recovery Collection', description: 'Collections for Dhaka region branches.', from: rel(-90), to: rel(0), classification: '', branchId: seedId('branches', 1), templateCode: 'SAM-RPT-019' },
+    { ...base('saved_reports', 3, 10), name: 'Bad/Loss Accounts Watchlist', reportType: 'Loan Portfolio', description: 'Loan portfolio filtered to Bad/Loss.', from: undefined, to: undefined, classification: 'Bad/Loss', branchId: '', templateCode: 'SAM-RPT-017' },
   ];
+}
+
+/**
+ * Official bank-provided report templates/formats for the Report Module.
+ * Codes and circular refs are fictional samples issued by SAM Division.
+ */
+export function buildBankReportTemplates(): BankReportTemplate[] {
+  const circularByGroup: Record<string, string> = {
+    'Recovery & collection': 'SAM/MIS/2025/RC-01',
+    'Field & call activity': 'SAM/MIS/2025/FA-01',
+    Legal: 'SAM/MIS/2025/LG-01',
+    'Classified loans': 'SAM/MIS/2025/CL-01',
+    Portfolio: 'SAM/MIS/2025/PF-01',
+    Performance: 'SAM/MIS/2025/PF-02',
+  };
+  return BANK_REPORT_SEED.map((r, i) => {
+    const n = i + 1;
+    const code = `SAM-RPT-${String(n).padStart(3, '0')}`;
+    const landscape = /Dynamic|Portfolio|List|Reporting|Coverage|Collection/.test(r.type);
+    return {
+      ...base('bank_report_templates', n, 120 - n),
+      code,
+      name: r.type,
+      category: r.group,
+      engineReportType: r.type,
+      version: '1.0',
+      issuedBy: 'Special Asset Management Division, NCC Bank PLC',
+      circularRef: circularByGroup[r.group] ?? 'SAM/MIS/2025/GEN-01',
+      format: 'Bank Excel (.xlsx)' as const,
+      status: 'Active' as const,
+      effectiveFrom: '2025-01-01',
+      description: r.description,
+      fileName: `Bank_${r.type.replace(/[^A-Za-z0-9]+/g, '_')}_v1`,
+      paperSize: 'A4' as const,
+      orientation: landscape ? ('Landscape' as const) : ('Portrait' as const),
+      headerLine1: 'NCC Bank PLC',
+      headerLine2: 'Special Asset Management Division – Official Report Format',
+      footerNote: `Generated from bank template ${code}. For internal MIS use. Not a Bangladesh Bank statutory return unless separately certified.`,
+    };
+  });
 }

@@ -11,6 +11,7 @@ import { useCollection, useRefs } from '../../hooks/useData';
 import { generateAllRepaymentScores, queueSimulatedAiSms } from '../../services/botOps';
 import { formatBDT, formatDateTime } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 export function RepaymentProbabilityTab() {
   const scores = useCollection('repayment_scores');
@@ -151,6 +152,7 @@ export function RepaymentProbabilityTab() {
       options: toOptions(['Corporate', 'SME', 'Retail', 'Cards']),
       accessor: (s) => custMap.get(s.customerId)?.borrowerType,
     },
+    assignedRmFilter(refs.rms.values(), (s) => loanMap.get(s.loanId)?.rmId),
   ];
 
   return (

@@ -29,6 +29,7 @@ export function SavedReportsTab() {
   const columns: Column<SavedReport>[] = [
     { key: 'name', header: 'Report', render: (r) => <div><div className="font-medium text-slate-800">{r.name}</div><div className="text-[11px] text-slate-500">{r.description}</div></div>, accessor: (r) => r.name },
     { key: 'reportType', header: 'Type' },
+    { key: 'templateCode', header: 'Bank template', accessor: (r) => r.templateCode || '—', render: (r) => (r.templateCode ? <span className="font-mono text-[11px]">{r.templateCode}</span> : '—') },
     { key: 'branch', header: 'Branch', accessor: (r) => (r.branchId ? refs.branchName(r.branchId) : 'All') },
     { key: 'classification', header: 'Class', accessor: (r) => r.classification || 'All' },
     { key: 'other', header: 'Other filters', accessor: filterText },

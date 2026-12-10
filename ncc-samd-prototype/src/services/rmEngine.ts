@@ -35,6 +35,7 @@ import type {
 } from '../types';
 import { addDays, addMonths, daysBetween, formatBDT, formatBDTCompact, monthKey, monthLabel } from '../utils/format';
 import { AGEING_BUCKETS, ageingBucket } from '../utils/classification';
+import { matchesSubProduct } from '../utils/subProduct';
 import { buildSnapIndex, buildPriorityContext, calculateRecoveryPriority, snapshotAsOf } from './priority';
 
 /** Loans still on the books for recovery (same rule as services/derived.ts, kept here so the engine stays pure). */
@@ -309,13 +310,14 @@ export interface AllocationScope {
   regionId: string;
   branchId: string;
   product: string;
+  subProduct: string;
   borrowerType: string;
   dpdBucket: string;
   fromRmId: string;
   /** only loans whose RM is inactive / missing */
   unassignedOnly: boolean;
 }
-export const EMPTY_SCOPE: AllocationScope = { regionId: '', branchId: '', product: '', borrowerType: '', dpdBucket: '', fromRmId: '', unassignedOnly: false };
+export const EMPTY_SCOPE: AllocationScope = { regionId: '', branchId: '', product: '', subProduct: '', borrowerType: '', dpdBucket: '', fromRmId: '', unassignedOnly: false };
 
 export interface AllocationParams {
   weights: AllocationWeights;
@@ -364,6 +366,7 @@ export function loanMatchesScope(l: Loan, s: AllocationScope, cust: Customer | u
   if (s.regionId && branch?.regionId !== s.regionId) return false;
   if (s.branchId && l.branchId !== s.branchId) return false;
   if (s.product && l.product !== s.product) return false;
+  if (s.subProduct && !matchesSubProduct(l, s.subProduct)) return false;
   if (s.borrowerType && cust?.borrowerType !== s.borrowerType) return false;
   if (s.dpdBucket && ageingBucket(l.dpd) !== s.dpdBucket) return false;
   if (s.fromRmId && l.rmId !== s.fromRmId) return false;

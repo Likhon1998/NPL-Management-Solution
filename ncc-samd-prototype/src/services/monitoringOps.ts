@@ -9,7 +9,7 @@ import { addDays, todayISO } from '../utils/format';
 import { evaluateLoanWarnings } from './earlyWarnings';
 import { getThresholds } from './derived';
 import { createAuditLog, pushNotification } from './repository';
-import { getActor } from './session';
+import { getActor, SYSTEM_ACTOR } from './session';
 import { getAll, setAll } from './storage';
 
 const seqOf = (id: string) => parseInt(id.split('-')[1] ?? '0', 10) || 0;
@@ -55,6 +55,22 @@ export function recordDpdSnapshots(loans: Loan[], source: DpdSnapshotSource): nu
   }
   if (!add.length) return 0;
   setAll('dpd_history', [...history.filter((h) => !replaceKeys.has(h.id)), ...add]);
+  add.forEach((snap) => {
+    const previous = history.find((h) => replaceKeys.has(h.id) && h.loanId === snap.loanId);
+    createAuditLog({
+      module: 'Loan Monitoring',
+      action: previous ? 'DPD_SNAPSHOT_REPLACED' : 'DPD_SNAPSHOT',
+      entityType: 'DPD Snapshot',
+      entityId: snap.id,
+      fieldChanged: 'dpd, classification, outstanding, overdue',
+      oldValue: previous ? `dpd: ${previous.dpd} | classification: ${previous.classification} | outstanding: ${previous.outstanding} | overdue: ${previous.overdue}` : '',
+      newValue: `dpd: ${snap.dpd} | classification: ${snap.classification} | outstanding: ${snap.outstanding} | overdue: ${snap.overdue}`,
+      description: `${source}: DPD snapshot for ${snap.loanId} on ${snap.snapshotDate} – DPD ${snap.dpd}, ${snap.classification}, outstanding ${snap.outstanding}.`,
+      before: previous,
+      after: snap,
+      actor: SYSTEM_ACTOR,
+    });
+  });
   return add.length;
 }
 
@@ -131,6 +147,39 @@ export function syncEarlyWarnings(loanIds?: string[]): { raised: number; resolve
   }
   if (!created.length && !touched.size) return { raised, resolved, updated };
   setAll('early_warnings', [...existing.map((w) => touched.get(w.id) ?? w), ...created]);
+  created.forEach((w) => {
+    createAuditLog({
+      module: 'Loan Monitoring',
+      action: 'EWS_RAISED',
+      entityType: 'Early Warning',
+      entityId: w.id,
+      fieldChanged: 'status',
+      oldValue: '',
+      newValue: w.status,
+      description: `Early warning "${w.ruleName}" raised on ${w.loanId}: ${w.message}`,
+      after: w,
+      actor: SYSTEM_ACTOR,
+    });
+  });
+  touched.forEach((w) => {
+    const previous = existing.find((x) => x.id === w.id);
+    const autoResolved = w.status === 'Resolved' && previous?.status !== 'Resolved';
+    createAuditLog({
+      module: 'Loan Monitoring',
+      action: autoResolved ? 'EWS_AUTO_RESOLVE' : 'EWS_REFRESH',
+      entityType: 'Early Warning',
+      entityId: w.id,
+      fieldChanged: autoResolved ? 'status' : 'severity, message',
+      oldValue: previous ? `${previous.status} | ${previous.severity} | ${previous.message}` : '',
+      newValue: `${w.status} | ${w.severity} | ${w.message}`,
+      description: autoResolved
+        ? `Early warning "${w.ruleName}" auto-resolved on ${w.loanId} because the condition no longer applies.`
+        : `Early warning "${w.ruleName}" refreshed on ${w.loanId}: ${w.severity}.`,
+      before: previous,
+      after: w,
+      actor: SYSTEM_ACTOR,
+    });
+  });
   return { raised, resolved, updated };
 }
 
@@ -140,9 +189,21 @@ export function acknowledgeWarning(id: string, remarks: string): void {
   if (!w) return;
   const actor = getActor();
   const now = new Date().toISOString();
-  setAll('early_warnings', all.map((x) => (x.id === id ? { ...x, status: 'Acknowledged' as const, acknowledgedBy: actor.id, acknowledgedAt: now, remarks: remarks || x.remarks, updatedAt: now, updatedBy: actor.id } : x)));
+  const next = { ...w, status: 'Acknowledged' as const, acknowledgedBy: actor.id, acknowledgedAt: now, remarks: remarks || w.remarks, updatedAt: now, updatedBy: actor.id };
+  setAll('early_warnings', all.map((x) => (x.id === id ? next : x)));
   const loan = getAll('loans').find((l) => l.id === w.loanId);
-  createAuditLog({ module: 'Loan Monitoring', action: 'EWS_ACKNOWLEDGE', entityType: 'Early Warning', entityId: id, description: `Early warning "${w.ruleName}" acknowledged on ${loan?.accountNo ?? w.loanId}${remarks ? `: ${remarks}` : ''}` });
+  createAuditLog({
+    module: 'Loan Monitoring',
+    action: 'EWS_ACKNOWLEDGE',
+    entityType: 'Early Warning',
+    entityId: id,
+    fieldChanged: 'status',
+    oldValue: w.status,
+    newValue: 'Acknowledged',
+    description: `Early warning "${w.ruleName}" acknowledged on ${loan?.accountNo ?? w.loanId}${remarks ? `: ${remarks}` : ''}`,
+    before: w,
+    after: next,
+  });
 }
 
 export function resolveWarning(id: string, remarks: string): void {
@@ -151,9 +212,21 @@ export function resolveWarning(id: string, remarks: string): void {
   if (!w) return;
   const actor = getActor();
   const now = new Date().toISOString();
-  setAll('early_warnings', all.map((x) => (x.id === id ? { ...x, status: 'Resolved' as const, resolvedOn: todayISO(), remarks: remarks || x.remarks, updatedAt: now, updatedBy: actor.id } : x)));
+  const next = { ...w, status: 'Resolved' as const, resolvedOn: todayISO(), remarks: remarks || w.remarks, updatedAt: now, updatedBy: actor.id };
+  setAll('early_warnings', all.map((x) => (x.id === id ? next : x)));
   const loan = getAll('loans').find((l) => l.id === w.loanId);
-  createAuditLog({ module: 'Loan Monitoring', action: 'EWS_RESOLVE', entityType: 'Early Warning', entityId: id, description: `Early warning "${w.ruleName}" manually resolved on ${loan?.accountNo ?? w.loanId}${remarks ? `: ${remarks}` : ''}` });
+  createAuditLog({
+    module: 'Loan Monitoring',
+    action: 'EWS_RESOLVE',
+    entityType: 'Early Warning',
+    entityId: id,
+    fieldChanged: 'status',
+    oldValue: w.status,
+    newValue: 'Resolved',
+    description: `Early warning "${w.ruleName}" manually resolved on ${loan?.accountNo ?? w.loanId}${remarks ? `: ${remarks}` : ''}`,
+    before: w,
+    after: next,
+  });
 }
 
 /** Full re-scan triggered by the user or after a CBS import; posts a notification when critical alerts exist. */

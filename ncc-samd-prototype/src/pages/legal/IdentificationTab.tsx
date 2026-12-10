@@ -16,6 +16,8 @@ import { lawyerOptions, toOptions } from '../../utils/options';
 import { CaseFormModal } from './LegalModals';
 import { NOTICE_TYPES } from './NoticesTab';
 import { CLASSIFICATIONS } from '../../utils/classification';
+import { assignedRmFilter } from '../../utils/rmFilter';
+import { useRefs } from '../../hooks/useData';
 
 type Row = LegalCandidate & { id: string };
 type View = 'review' | 'deferred' | 'none';
@@ -24,6 +26,7 @@ type Dialog = { kind: 'notice' | 'defer' | 'none' | 'reopen' | 'case'; row: Row 
 /** Legal Account Identification: accounts that meet the legal-action rules and have no open case. */
 export function IdentificationTab() {
   const d = useLegalData();
+  const refs = useRefs();
   const params = useLegalParams();
   const act = useAct();
   const nav = useNavigate();
@@ -37,6 +40,7 @@ export function IdentificationTab() {
 
   const columns: Column<Row>[] = [
     { key: 'loan', header: 'Loan / borrower', accessor: (r) => `${r.loan.accountNo} ${r.customer?.name ?? ''}`, render: (r) => <div><div className="font-medium text-navy-800">{r.loan.accountNo}</div><div className="text-[11px] text-slate-500">{r.customer?.name}</div></div> },
+    { key: 'assignedRm', header: 'RM', accessor: (r) => refs.rmName(r.loan.rmId), render: (r) => <span className="text-[11px]">{r.loan.rmId ? refs.rmName(r.loan.rmId) : 'Unassigned'}</span> },
     { key: 'dpd', header: 'DPD', align: 'right', accessor: (r) => r.loan.dpd },
     { key: 'class', header: 'Class', accessor: (r) => r.loan.classification, render: (r) => <StatusBadge status={r.loan.classification} /> },
     { key: 'out', header: 'Outstanding', align: 'right', accessor: (r) => r.loan.outstanding, render: (r) => formatBDT(r.loan.outstanding) },
@@ -54,6 +58,7 @@ export function IdentificationTab() {
     { key: 'class', label: 'Class', options: toOptions(CLASSIFICATIONS), accessor: (r) => r.loan.classification },
     { key: 'sec', label: 'Security', options: toOptions(['Secured', 'Unsecured']), accessor: (r) => (r.securityValue > 0 ? 'Secured' : 'Unsecured') },
     { key: 'notice', label: 'Notice', options: toOptions(['No notice sent', 'Sent']), accessor: (r) => (r.latestNotice ? 'Sent' : 'No notice sent') },
+    assignedRmFilter(refs.rms.values(), (r) => r.loan.rmId),
   ];
 
   const open = (kind: NonNullable<Dialog>['kind'], row: Row) => setDialog({ kind, row });

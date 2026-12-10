@@ -5,6 +5,7 @@ import './index.css';
 import App from './App';
 import { bindCrossTabSync, DPD_SYNC_KEY, initializeDatabase } from './services/storage';
 import { recomputeAllLoans, registerLoanHooks } from './services/loanService';
+import { sanitizeAuditSecrets } from './services/repository';
 import { todayISO } from './utils/format';
 import { ToastProvider } from './hooks/useToast';
 import { ConfirmProvider } from './hooks/useConfirm';

@@ -28,6 +28,7 @@ const fields: FieldDef[] = [
 
 export function DepartmentsTab() {
   const users = useCollection('users');
+  const units = useCollection('org_units');
   const refs = useRefs();
   const confirm = useConfirm();
   const toast = useToast();
@@ -56,6 +57,7 @@ export function DepartmentsTab() {
       render: (d) => (d.branchId ? refs.branchName(d.branchId) : d.regionId ? refs.regions.get(d.regionId)?.name ?? '—' : 'Head Office (Motijheel)'),
     },
     { key: 'contact', header: 'Contact', render: (d) => <div className="text-xs"><div>{d.email}</div><div className="text-[11px] text-slate-500">{d.phone}</div></div> },
+    { key: 'units', header: 'Units', align: 'right', accessor: (d) => units.filter((u) => u.departmentId === d.id).length },
     { key: 'users', header: 'Users', align: 'right', accessor: (d) => users.filter((u) => u.departmentId === d.id).length },
     { key: 'status', header: 'Status', render: (d) => <StatusBadge status={d.status} /> },
   ];
@@ -80,6 +82,8 @@ export function DepartmentsTab() {
       defaults={() => ({ tier: 'Head Office', status: 'Active' })}
       deleteGuard={(d) => {
         const assigned = getAll('users').filter((u) => u.departmentId === d.id).length;
+        const unitCount = getAll('org_units').filter((u) => u.departmentId === d.id).length;
+        if (unitCount) return `${unitCount} unit(s) belong to "${d.name}". Move or delete those units first.`;
         return assigned ? `${assigned} user(s) are assigned to "${d.name}". Reassign or deactivate instead.` : undefined;
       }}
       prepare={(v, existing) => {

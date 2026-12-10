@@ -15,6 +15,7 @@ import {
   Printer,
   Send,
   ShieldCheck,
+  Undo2,
   XCircle,
 } from 'lucide-react';
 import type { Settlement } from '../../types';
@@ -42,6 +43,8 @@ import {
 import { formatBDT, formatBDTCompact, formatDate, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
 import { SettlementCalculatorForm } from './SettlementCalculatorForm';
+import { assignedRmFilter } from '../../utils/rmFilter';
+import { useRefs } from '../../hooks/useData';
 import {
   PrintableSummaryModal,
   SettlementDetailDrawer,
@@ -71,8 +74,7 @@ export function SettlementPage() {
   const settlements = filterByLoanId(settlementsRaw, scope);
   const loans = useVisibleLoans();
   const customers = useVisibleCustomers();
-  const { can } = useAuth();
-  const confirm = useConfirm();
+  const refs = useRefs();
   const toast = useToast();
   const [, setSearchParams] = useSearchParams();
 
@@ -212,12 +214,14 @@ export function SettlementPage() {
         </div>
       ),
     },
+    { key: 'assignedRm', header: 'RM', width: '7rem', accessor: (s) => refs.rmName(loanById.get(s.loanId)?.rmId), render: (s) => <span className="line-clamp-2 text-[11px]">{loanById.get(s.loanId)?.rmId ? refs.rmName(loanById.get(s.loanId)?.rmId) : 'Unassigned'}</span> },
     { key: 'status', header: 'Status', width: '6.75rem', render: (s) => <StatusBadge status={s.status} /> },
   ];
 
   const listFilters: FilterDef<Settlement>[] = [
     { key: 'status', label: 'Status', options: toOptions(STATUSES), accessor: (s) => s.status },
     { key: 'settlementType', label: 'Type', options: toOptions(TYPES), accessor: (s) => s.settlementType ?? 'NPL' },
+    assignedRmFilter(refs.rms.values(), (s) => loanById.get(s.loanId)?.rmId),
   ];
 
   const rowActionButtons = (s: Settlement) => (
@@ -356,10 +360,10 @@ export function SettlementPage() {
   const workflowPanel = (
     <div className="space-y-4">
       <div className="card border-slate-200 bg-slate-50 px-4 py-2.5 text-xs text-slate-700">
-        <strong>Approval & Payment Workflow:</strong> <code>Draft</code> → <code>Proposed</code> → <code>Branch Approved</code> → <code>Approved</code> → <code>Partially Paid</code> / <code>Settled</code>.
+        <strong>Approval & Payment Workflow:</strong> <code>Draft</code> → <code>Proposed</code> → <code>Branch Approved</code> → <code>Approved</code> → <code>Partially Paid</code> / <code>Settled</code>. Step back one stage returns a proposal to its previous status. A reason is required, and the change is written to the audit log.
         {!canApprove && ' (Approval controls require Supervisor / Head Office / Admin role.)'}
       </div>
-      <DataTable
+      <DataTable<Settlement>
         data={workflowData}
         columns={columns}
         filters={listFilters}

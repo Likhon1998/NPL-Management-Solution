@@ -15,7 +15,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
 import { useConfirm } from '../../hooks/useConfirm';
 import { createRecord, removeRecord, updateRecord } from '../../services/repository';
-import { displayEID, formatBDT, formatDate, formatDateTime, formatNumber, formatPercent } from '../../utils/format';
+import { displayEID, employeeIdNumber, formatBDT, formatDate, formatDateTime, formatNumber, formatPercent } from '../../utils/format';
 import { COLLECTION_META } from '../../data/collections';
 import { MODULES } from '../../data/modules';
 import { getBank } from '../../theme/bankTheme';
@@ -42,6 +42,7 @@ export interface CrudViewProps<K extends CollectionName> {
   defaults?: () => Record<string, unknown>;
   filters?: FilterDef<CollectionMap[K]>[];
   dateFilter?: { label: string; accessor: (row: CollectionMap[K]) => string | undefined };
+  monthFilter?: { label?: string; accessor: (row: CollectionMap[K]) => string | undefined };
   /** Optional pre-filtered dataset (e.g. a tab showing only one status) */
   data?: CollectionMap[K][];
   allowCreate?: boolean;
@@ -68,6 +69,7 @@ export interface CrudViewProps<K extends CollectionName> {
   emptyMessage?: string;
   hideHistoryTab?: boolean;
   dense?: boolean;
+  rowClassName?: (row: CollectionMap[K]) => string | undefined;
 }
 
 function formatFieldValue(f: FieldDef, value: unknown, row: Record<string, unknown>): ReactNode {
@@ -114,6 +116,7 @@ export function CrudView<K extends CollectionName>(props: CrudViewProps<K>) {
     defaults,
     filters,
     dateFilter,
+    monthFilter,
     data,
     allowCreate: allowCreateProp = true,
     allowEdit: allowEditProp = true,
@@ -137,6 +140,7 @@ export function CrudView<K extends CollectionName>(props: CrudViewProps<K>) {
     defaultSort,
     emptyMessage,
     hideHistoryTab,
+    rowClassName,
   } = props;
 
   const { pathname } = useLocation();
@@ -172,7 +176,11 @@ export function CrudView<K extends CollectionName>(props: CrudViewProps<K>) {
 
   const formDefaults = useMemo<Record<string, unknown>>(() => {
     if (!formState) return {};
-    if (formState.mode === 'edit' && formState.record) return formState.record as unknown as Record<string, unknown>;
+    if (formState.mode === 'edit' && formState.record) {
+      const record = formState.record as unknown as Record<string, unknown>;
+      if (typeof record.employeeId === 'string') return { ...record, employeeId: employeeIdNumber(record.employeeId) };
+      return record;
+    }
     return defaults ? defaults() : {};
   }, [formState, defaults]);
 
@@ -269,9 +277,10 @@ export function CrudView<K extends CollectionName>(props: CrudViewProps<K>) {
         columns={columns as Column<T & { id: string }>[]}
         filters={filters as FilterDef<T & { id: string }>[] | undefined}
         dateFilter={dateFilter as { label: string; accessor: (row: T & { id: string }) => string | undefined } | undefined}
+        monthFilter={monthFilter as { label?: string; accessor: (row: T & { id: string }) => string | undefined } | undefined}
         searchPlaceholder={searchPlaceholder ?? `Search ${entityLabel.toLowerCase()}s…`}
         pageSize={pageSize}
-        defaultSort={defaultSort}
+        defaultSort={defaultSort ?? { key: 'createdAt', dir: 'desc' }}
         onRowClick={(r) => openDetail(r as T)}
         actionsWidth="7.25rem"
         actions={(r) => actions(r as T)}
@@ -279,6 +288,7 @@ export function CrudView<K extends CollectionName>(props: CrudViewProps<K>) {
         exportModule={COLLECTION_META[collection].module}
         emptyTitle={`No ${entityLabel.toLowerCase()} records`}
         emptyMessage={emptyMessage}
+        rowClassName={rowClassName as ((row: T & { id: string }) => string | undefined) | undefined}
         emptyAction={allowCreate ? <button className="btn btn-primary btn-sm" onClick={() => setFormState({ mode: 'create' })}>{createLabel ?? `Add ${entityLabel}`}</button> : undefined}
         toolbar={
           <>

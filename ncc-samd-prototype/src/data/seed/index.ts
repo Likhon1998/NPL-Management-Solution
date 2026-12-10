@@ -5,7 +5,7 @@ import { renderTemplate } from '../../utils/template';
 import { base, isoAt, rel, TODAY } from './base';
 import { buildBranches, buildCustomers, buildLoans, buildPanelLawyers, buildRegions, buildRms, buildRoles, buildUsers } from './core';
 import { buildOperations, type AuditEvent } from './operations';
-import { buildCampaigns, buildCommRules, buildCompliance, buildGateways, buildHolidays, buildJobs, buildLookups, buildParameters, buildSavedReports, buildTemplates } from './config';
+import { buildBankReportTemplates, buildCampaigns, buildCommRules, buildCompliance, buildGateways, buildHolidays, buildJobs, buildLetterTemplates, buildLookups, buildParameters, buildSavedReports, buildTemplates } from './config';
 import { createRng } from './rng';
 import { buildCbsImports, buildDpdHistory, buildEarlyWarnings } from './monitoring';
 import { buildRmWork } from './rmwork';
@@ -13,6 +13,7 @@ import { buildLegalInfo } from './legalinfo';
 import { buildM8To11 } from './m8to11';
 import {
   buildDepartments,
+  buildOrgUnits,
   buildInsuranceCompanies,
   buildLawChambers,
   buildNewspapers,
@@ -30,6 +31,7 @@ import {
   enrichReminders,
   enrichSettlements,
 } from './m15to20';
+import { buildParkingEntries } from './parking';
 
 export type SeedData = { [K in CollectionName]?: CollectionMap[K][] };
 
@@ -56,6 +58,7 @@ export function buildSeedData(): SeedData {
   const ops = buildOperations({ loans: baseLoans, customers, rms, users, branches, lawyers });
   const loans = ops.loans;
   const templates = buildTemplates();
+  const letter_templates = buildLetterTemplates();
   const gateways = buildGateways();
   const commRules = enrichCommRules(buildCommRules(), gateways, templates);
   const departments = buildDepartments();
@@ -289,6 +292,7 @@ export function buildSeedData(): SeedData {
     customers,
     loans,
     recoveries: ops.recoveries,
+    parking_entries: buildParkingEntries(loans, rms),
     ptps: rmWork.ptps,
     calls: rmWork.calls,
     visits: rmWork.visits,
@@ -318,6 +322,7 @@ export function buildSeedData(): SeedData {
     write_off_expenses: m8to11.write_off_expenses,
     write_off_followups: m8to11.write_off_followups,
     write_off_imports: m8to11.write_off_imports,
+    rm_assignment_imports: [],
     collaterals: m8to11.collaterals,
     collateral_valuations: m8to11.collateral_valuations,
     restructurings: m8to11.restructurings,
@@ -325,6 +330,8 @@ export function buildSeedData(): SeedData {
     lookups: buildLookups(),
     holidays: buildHolidays(),
     templates,
+    letter_templates,
+    reminder_letters: [],
     gateways,
     comm_rules: commRules,
     reminders: enrichedReminders,
@@ -337,6 +344,7 @@ export function buildSeedData(): SeedData {
     settlements: enrichSettlements(ops.settlements, loans, m8to11.collaterals),
     sessions,
     saved_reports: buildSavedReports(),
+    bank_report_templates: buildBankReportTemplates(),
     law_chambers: buildLawChambers(),
     newspapers: buildNewspapers(),
     valuation_vendors: buildValuationVendors(),
@@ -346,6 +354,8 @@ export function buildSeedData(): SeedData {
     departments,
     recovery_configs,
     unified_comm_logs: buildUnifiedCommLogs(loans, customers, enrichedReminders, m8to11.bot_call_logs, commRules, gateways),
+    rescheduled_loan_inputs: [],
+    rescheduled_loan_imports: [],
   };
 }
 

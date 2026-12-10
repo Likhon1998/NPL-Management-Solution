@@ -420,11 +420,13 @@ export function MiniTable<T extends object>({
   cols,
   empty,
   onRowClick,
+  rowClassName,
 }: {
   rows: T[];
   cols: { header: string; cell: (r: T) => ReactNode; right?: boolean }[];
   empty: string;
   onRowClick?: (r: T) => void;
+  rowClassName?: (row: T) => string | undefined;
 }) {
   if (!rows.length) return <p className="rounded-lg border border-dashed border-slate-200 py-5 text-center text-xs text-slate-400">{empty}</p>;
   return (

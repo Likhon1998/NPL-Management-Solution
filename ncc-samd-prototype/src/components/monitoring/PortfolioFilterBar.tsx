@@ -7,6 +7,7 @@ import { addDays, addMonths, todayISO } from '../../utils/format';
 import { CLASSIFICATIONS, AGEING_BUCKETS } from '../../utils/classification';
 import { lookupOptions } from '../../utils/options';
 import { LOAN_SIZE_BANDS } from '../../utils/loanSize';
+import { subProductFilterOptions } from '../../utils/subProduct';
 import { cn } from '../../utils/cn';
 
 const BORROWER_TYPES = ['Corporate', 'SME', 'Retail', 'Cards'] as const;
@@ -233,7 +234,16 @@ export function PortfolioFilterBar({ value: f, onChange, extended, hide, fixed, 
           value={f.product}
           placeholder="Product: All"
           options={lookupOptions('Loan Product')}
-          onChange={(product) => set({ product })}
+          onChange={(product) => set({ product, subProduct: '' })}
+        />
+        <SearchableSelect
+          aria-label="Sub-product"
+          size="sm"
+          className={FILTER_CTL}
+          value={f.subProduct ?? ''}
+          placeholder="Sub-product: All"
+          options={subProductFilterOptions(undefined, f.product || undefined)}
+          onChange={(subProduct) => set({ subProduct })}
         />
         <BorrowerSegmentFilter value={f.borrowerType} onChange={(borrowerType) => set({ borrowerType })} />
         <SearchableSelect

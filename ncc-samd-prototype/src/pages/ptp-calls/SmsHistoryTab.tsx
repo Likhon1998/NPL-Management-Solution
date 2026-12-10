@@ -7,11 +7,12 @@ import { DetailDrawer, DetailGrid } from '../../components/modals/DetailDrawer';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { KpiGrid, LoanCell } from '../../components/rm/ui';
-import { useCollection } from '../../hooks/useData';
+import { useCollection, useRefs } from '../../hooks/useData';
 import { useDataScope } from '../../hooks/useDataScope';
 import { filterLoans } from '../../services/dataScope';
 import { formatDateTime, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 import { SendSmsModal } from '../loan-monitoring/SendSmsModal';
 
 /** Outbound SMS history (simulated) — mirrors Call History for PTP & Calls. */
@@ -19,6 +20,7 @@ export function SmsHistoryTab() {
   const scope = useDataScope();
   const logs = useCollection('unified_comm_logs');
   const loansRaw = useCollection('loans');
+  const refs = useRefs();
   const scopedLoanIds = useMemo(() => new Set(filterLoans(loansRaw, scope).map((l) => l.id)), [loansRaw, scope]);
 
   const smsLogs = useMemo(
@@ -115,6 +117,7 @@ export function SmsHistoryTab() {
       options: toOptions(['Rule Test', 'Manual Dispatch', 'Scheduler (Simulated)', 'AI BOT Campaign (Simulated)']),
       accessor: (l) => l.source,
     },
+    assignedRmFilter(refs.rms.values(), (l) => (l.loanId ? refs.loans.get(l.loanId)?.rmId : undefined)),
   ];
 
   return (

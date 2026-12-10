@@ -2,6 +2,7 @@ import type { RolePersona, Role, Session, User } from '../types';
 import { getAll } from './storage';
 import { createRecord, updateRecord, writeAudit } from './repository';
 import { getCurrentRole, readSession, writeSession } from './session';
+import { employeeIdNumber } from '../utils/format';
 import { getParamNumber } from './derived';
 
 export interface LoginResult {
@@ -125,7 +126,11 @@ function openUserSession(user: User, roleObj: Role | undefined, mode: 'LOGIN' | 
 
 export function attemptLogin(usernameInput: string, password: string): LoginResult {
   const username = usernameInput.trim().toLowerCase();
-  const user = getAll('users').find((u) => u.username.toLowerCase() === username);
+  const typedId = employeeIdNumber(usernameInput).toLowerCase();
+  const users = getAll('users');
+  const user =
+    users.find((u) => u.username.toLowerCase() === username) ??
+    users.find((u) => String(u.employeeId ?? '').toLowerCase() === username || employeeIdNumber(u.employeeId).toLowerCase() === typedId);
   const roleObj = user ? getAll('roles').find((r) => r.id === user.roleId) : undefined;
 
   if (!user) {
@@ -133,8 +138,14 @@ export function attemptLogin(usernameInput: string, password: string): LoginResu
     return { ok: false, error: 'Invalid username or password.' };
   }
   const actor = { id: user.id, name: user.name, role: roleObj?.name ?? '' };
-  if (user.status === 'Inactive') return { ok: false, error: 'This account is inactive. Contact the System Administrator.' };
-  if (user.status === 'Locked') return { ok: false, error: 'This account is locked after repeated failed attempts. Ask an administrator to unlock it.' };
+  if (user.status === 'Inactive') {
+    writeAudit({ module: MODULE, action: 'LOGIN_FAILED', entityType: 'User', entityId: user.id, fieldChanged: 'status', oldValue: user.status, newValue: user.status, description: `Failed login – account ${user.username} is inactive`, actor });
+    return { ok: false, error: 'This account is inactive. Contact the System Administrator.' };
+  }
+  if (user.status === 'Locked') {
+    writeAudit({ module: MODULE, action: 'LOGIN_FAILED', entityType: 'User', entityId: user.id, fieldChanged: 'status', oldValue: user.status, newValue: user.status, description: `Failed login – account ${user.username} is locked`, actor });
+    return { ok: false, error: 'This account is locked after repeated failed attempts. Ask an administrator to unlock it.' };
+  }
 
   if (user.loginPassword !== password) {
     const maxFailed = getParamNumber('SEC_MAX_FAILED', 5);

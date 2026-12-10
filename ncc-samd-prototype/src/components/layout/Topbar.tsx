@@ -27,6 +27,7 @@ import { useCollection } from '../../hooks/useData';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useToast } from '../../hooks/useToast';
 import { findUserForRoleOrPersona, PREDEFINED_PERSONAS } from '../../services/auth';
+import { notificationVisibleTo } from '../../services/supervisorNotify';
 import { exportAllData, initializeDatabase, resetSampleData } from '../../services/storage';
 import { recomputeAllLoans } from '../../services/loanService';
 import { createAuditLog } from '../../services/repository';
@@ -59,7 +60,10 @@ export function Topbar({ onOpenNotifications, onOpenMobileNav, wideLayout, onTog
     return () => document.removeEventListener('fullscreenchange', syncFs);
   }, []);
 
-  const unread = notifications.filter((n) => !n.read).length;
+  const unread = useMemo(
+    () => notifications.filter((n) => !n.read && notificationVisibleTo(n, user, persona)).length,
+    [notifications, user, persona],
+  );
   const roleMap = useMemo(() => new Map(roles.map((r) => [r.id, r.name])), [roles]);
 
   const handleSwitchPersona = (p: string) => {

@@ -4,6 +4,7 @@ import { addDays, addMonths, daysBetween } from '../../utils/format';
 import { classifyDpd } from '../../utils/classification';
 import { seedId } from '../../utils/id';
 import { calculateInstallment, calculateOverdueInstallments, deriveLoanFinancials, worstClassification } from '../../services/business';
+import { assignSubProduct } from '../../utils/subProduct';
 import { base, TODAY } from './base';
 import { createRng, type Rng } from './rng';
 
@@ -78,6 +79,8 @@ export function buildRoles(): Role[] {
           collateral: ['view', 'create'],
           documentation: ['view', 'create'],
           'reminder-history': ['view'],
+          'reminder-letters': ['view', 'create', 'edit', 'export'],
+          'rm-parking': ['view', 'create', 'edit', 'export'],
           'ai-notifications': ['view', 'create'],
           'write-off': ['view', 'create'],
         },
@@ -94,7 +97,7 @@ export function buildRoles(): Role[] {
       'Branch Manager',
       'Supervisor',
       'Branch-level visibility on defaulted accounts and PTP follow-up.',
-      perms({ 'loan-monitoring': ['view'], 'ptp-calls': ['view', 'create'], 'rm-performance': ['view'], settlement: ['view', 'create'], restructuring: ['view', 'create'], collateral: ['view', 'create', 'edit'], 'write-off': ['view', 'create'] }, []),
+      perms({ 'loan-monitoring': ['view'], 'ptp-calls': ['view', 'create'], 'rm-performance': ['view'], settlement: ['view', 'create'], restructuring: ['view', 'create'], collateral: ['view', 'create', 'edit'], 'write-off': ['view', 'create'], 'reminder-letters': ['view', 'create', 'export'], 'rm-parking': ['view', 'create', 'export'] }, []),
     ],
     [
       'Compliance & Audit Officer',
@@ -106,7 +109,7 @@ export function buildRoles(): Role[] {
       'Recovery Supervisor',
       'Supervisor',
       'Supervises a team of Recovery Managers – reviews PTPs, visits, settlement and restructuring proposals.',
-      perms({ ...adminModules, 'loan-monitoring': ['view', 'edit', 'export'], 'rm-performance': ['view', 'create', 'edit', 'approve', 'export'], 'ptp-calls': ['view', 'create', 'edit', 'delete', 'export'], 'gps-tracking': ['view', 'create', 'export'], settlement: ['view', 'create', 'edit', 'approve'], restructuring: ['view', 'create', 'edit', 'approve', 'export'], 'write-off': ['view', 'create', 'edit', 'export'], collateral: ['view', 'create', 'edit', 'export'], 'ai-notifications': ['view', 'create', 'edit'], legal: ['view', 'create'], analytics: ['view', 'export'] }, ['view']),
+      perms({ ...adminModules, 'loan-monitoring': ['view', 'edit', 'export'], 'rm-performance': ['view', 'create', 'edit', 'approve', 'export'], 'ptp-calls': ['view', 'create', 'edit', 'delete', 'export'], 'gps-tracking': ['view', 'create', 'export'], settlement: ['view', 'create', 'edit', 'approve'], restructuring: ['view', 'create', 'edit', 'approve', 'export'], 'write-off': ['view', 'create', 'edit', 'export'], collateral: ['view', 'create', 'edit', 'export'], 'ai-notifications': ['view', 'create', 'edit'], 'reminder-letters': ['view', 'create', 'edit', 'export'], 'rm-parking': ['view', 'create', 'edit', 'approve', 'export'], legal: ['view', 'create'], analytics: ['view', 'export'] }, ['view']),
     ],
     [
       'Head Office Officer',
@@ -176,6 +179,7 @@ export function buildUsers(): User[] {
     branchId: seedId('branches', d[4]),
     regionId: seedId('regions', BRANCH_DATA[d[4] - 1][7]),
     departmentId: seedId('departments', d[7]),
+    unitId: seedId('org_units', unitNoForUser(i, d[3], d[7])),
     status: d[5],
     loginPassword: 'pass123',
     failedAttempts: d[5] === 'Locked' ? 5 : 0,
@@ -500,6 +504,8 @@ export function buildLoans(customers: Customer[], rms: RecoveryManager[]): Loan[
         branchId: cust.branchId,
         rmId: rm.id,
         product: spec.product,
+        subProduct: assignSubProduct(spec.product, account),
+        subProductSource: 'CBS',
         retailType: spec.retailType,
         sanctionDate,
         maturityDate: expiry,

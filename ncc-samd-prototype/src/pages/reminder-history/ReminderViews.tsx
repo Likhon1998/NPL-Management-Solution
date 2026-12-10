@@ -19,6 +19,8 @@ import { useToast } from '../../hooks/useToast';
 import { addReminderToBorrowerTimeline, retriggerFailedReminder } from '../../services/reminders';
 import { addDays, formatDateTime, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
+import { useCollection } from '../../hooks/useData';
 
 export const REM_CHANNELS: Reminder['channel'][] = ['SMS', 'Email', 'BOT Call'];
 export const REM_STATUSES: Reminder['status'][] = ['Pending', 'Sent', 'Delivered', 'Failed', 'Opened'];
@@ -309,6 +311,7 @@ export function BranchReminderView({
   onInspect: (r: Reminder) => void;
 }) {
   const toast = useToast();
+  const rms = useCollection('rms');
   const visibleBranches = useMemo(
     () => (selectedRegion ? branches.filter((b) => b.regionId === selectedRegion) : branches),
     [branches, selectedRegion],
@@ -355,6 +358,7 @@ export function BranchReminderView({
   const filters: FilterDef<Reminder>[] = [
     { key: 'channel', label: 'Channel', options: toOptions(REM_CHANNELS), accessor: (r) => r.channel },
     { key: 'status', label: 'Status', options: toOptions(REM_STATUSES), accessor: (r) => r.status },
+    assignedRmFilter(rms, (r) => lookups.loanById.get(r.loanId)?.rmId),
   ];
 
   const deliv = scoped.filter((r) => r.status === 'Delivered' || r.status === 'Opened').length;
@@ -445,6 +449,7 @@ export function PerBorrowerReminderView({
   onInspect: (r: Reminder) => void;
 }) {
   const toast = useToast();
+  const rms = useCollection('rms');
   const customersWithRem = useMemo(() => {
     const ids = new Set(reminders.map((r) => r.customerId));
     return customers.filter((c) => ids.has(c.id));
@@ -507,7 +512,7 @@ export function PerBorrowerReminderView({
         )}
       </div>
 
-      <DataTable
+      <DataTable<Reminder>
         data={rows}
         columns={cols}
         exportName={`borrower_reminders_${activeCustomer?.cif ?? 'all'}`}

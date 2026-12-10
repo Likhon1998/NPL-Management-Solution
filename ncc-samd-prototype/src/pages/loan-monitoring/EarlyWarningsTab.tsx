@@ -1,6 +1,6 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { BellRing, CheckCheck, CheckCircle2, Eye, Info, RefreshCw, ShieldAlert, Siren } from 'lucide-react';
+import { BellRing, CheckCheck, CheckCircle2, Eye, Info, RefreshCw, ShieldAlert, Siren, Undo2 } from 'lucide-react';
 import type { EarlyWarning } from '../../types';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -9,11 +9,14 @@ import { FormModal } from '../../components/modals/FormModal';
 import { cn } from '../../utils/cn';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { useToast } from '../../hooks/useToast';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { addDays, formatDate, todayISO } from '../../utils/format';
 import { EARLY_WARNING_RULES, SEVERITY_ORDER } from '../../services/earlyWarnings';
 import { acknowledgeWarning, resolveWarning, runEarlyWarningScan } from '../../services/monitoringOps';
 import { loanDetailsPath } from '../../components/monitoring/links';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 type Mode = 'active' | 'resolved' | 'all';
 
@@ -22,6 +25,7 @@ export function EarlyWarningsTab() {
   const warnings = useCollection('early_warnings');
   const refs = useRefs();
   const toast = useToast();
+  const stepBack = useStepBack();
   const [mode, setMode] = useState<Mode>('active');
   const [action, setAction] = useState<{ kind: 'ack' | 'resolve'; w: EarlyWarning } | null>(null);
   const [showRules, setShowRules] = useState(false);
@@ -102,6 +106,11 @@ export function EarlyWarningsTab() {
             <Link to={loanDetailsPath(w.loanId)} className="btn-icon" title="Open loan" aria-label="Open loan"><Eye size={16} /></Link>
             {w.status === 'Open' && <button className="btn btn-secondary btn-sm" onClick={() => setAction({ kind: 'ack', w })}>Acknowledge</button>}
             {w.status !== 'Resolved' && <button className="btn btn-secondary btn-sm" onClick={() => setAction({ kind: 'resolve', w })}>Resolve</button>}
+            {describeStepBack('warning', w.id) && (
+              <button className="btn btn-ghost btn-sm" title="Step back one stage" onClick={() => void stepBack('warning', w.id, w.ruleName)}>
+                <Undo2 size={13} /> Step back
+              </button>
+            )}
           </div>
         )}
       />

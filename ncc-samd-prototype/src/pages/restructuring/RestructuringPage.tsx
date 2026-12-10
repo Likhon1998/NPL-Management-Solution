@@ -8,6 +8,7 @@ import {
   ListChecks,
   PlusCircle,
   RefreshCw,
+  Upload,
 } from 'lucide-react';
 import { ModulePage } from '../../components/common/PageHeader';
 import { TabbedPanels } from '../../components/common/Tabs';
@@ -18,6 +19,7 @@ import { OtsProposalsTab } from './OtsProposalsTab';
 import { ProposalDashboardTab } from './ProposalDashboardTab';
 import { ProposalForm } from './ProposalForm';
 import { ProposalListTable } from './ProposalListTable';
+import { RescheduledLoanInputTab } from './RescheduledLoanInputTab';
 
 export function RestructuringPage() {
   const proposals = useCollection('restructurings');
@@ -27,6 +29,7 @@ export function RestructuringPage() {
   const restructuringCount = proposals.filter((p) => p.type === 'Restructuring').length;
   const otsCount = proposals.filter((p) => p.type === 'OTS / Compromise').length;
   const approvalCount = proposals.filter((p) => p.status === 'Under Review').length;
+  const manualInputs = useCollection('rescheduled_loan_inputs');
 
   const rawTab = params.get('tab');
   const memoId = params.get('memoId') ?? undefined;
@@ -45,6 +48,7 @@ export function RestructuringPage() {
       <TabbedPanels
         tabs={[
           { key: 'dashboard', label: 'Proposal Dashboard', icon: LayoutDashboard },
+          { key: 'manual-input', label: 'Manual Input for Rescheduled Loans', icon: Upload, count: manualInputs.length },
           { key: 'rescheduling', label: 'Rescheduling Proposal List', icon: RefreshCw, count: reschedulingCount },
           { key: 'create-rescheduling', label: 'Create Rescheduling Proposal', icon: PlusCircle },
           { key: 'restructuring', label: 'Restructuring Proposal List', icon: ListChecks, count: restructuringCount },
@@ -56,6 +60,7 @@ export function RestructuringPage() {
         fallback={fallback}
         panels={{
           dashboard: <ProposalDashboardTab onOpenTab={openTab} onOpenMemo={openMemo} />,
+          'manual-input': <RescheduledLoanInputTab />,
           rescheduling: (
             <ProposalListTable
               proposalType="Rescheduling"

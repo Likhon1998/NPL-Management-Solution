@@ -9,7 +9,8 @@ import { FormModal } from '../modals/FormModal';
 import { PopoverMenu } from '../common/PopoverMenu';
 import { StatusBadge } from '../common/StatusBadge';
 import { Banner, AttachmentPicker, KV, useAct, useConfirm } from '../rm/ui';
-import { useCollection } from '../../hooks/useData';
+import { useCollection, useRefs } from '../../hooks/useData';
+import { assignedRmAnyFilter } from '../../utils/rmFilter';
 import { BORROWER_DOC_CATEGORIES, CONFIDENTIALITY, DOC_CATEGORY_LIST, DOC_TYPES, expiryState } from '../../services/infoEngine';
 import { addDocument, deleteDocument, renewDocument, setDocumentExpiry, setDocumentStatus, simulateDmsSync, updateDocument } from '../../services/infoOps';
 import { formatDate, formatDateTime, todayISO } from '../../utils/format';
@@ -57,6 +58,7 @@ export function DocumentPreviewModal({ doc, onClose }: { doc: DocumentRecord | n
   const att = useAttachment(doc ?? undefined);
   const { url, text } = useBlobUrl(att?.contentStored ? att.dataUrl : undefined);
   const customers = useCollection('customers');
+  const loans = useCollection('loans');
   if (!doc) return null;
   const mime = att?.mimeType ?? doc.mimeType ?? '';
   const exp = expiryState(doc.expiryDate, todayISO());
@@ -94,6 +96,10 @@ export function DocumentPreviewModal({ doc, onClose }: { doc: DocumentRecord | n
           <KV label="Status"><StatusBadge status={doc.status} /></KV>
           <KV label="File">{doc.fileName}</KV>
           <KV label="Uploaded by">{doc.uploadedBy}</KV>
+          <KV label="Source">{doc.documentSource ?? (doc.scanned ? 'Scanned upload' : 'Document register')}</KV>
+          <KV label="Loan account">{loans.find((l) => l.id === doc.loanId)?.accountNo ?? '—'}</KV>
+          <KV label="eDOC reference">{doc.edocRef ?? '—'}</KV>
+          {doc.edocStatus && <KV label="eDOC status"><StatusBadge status={doc.edocStatus} /></KV>}
           <KV label="DMS reference">{doc.dmsRef ?? '—'}</KV>
           <KV label="DMS state (simulated)"><StatusBadge status={doc.dmsStatus ?? 'Pending sync'} /></KV>
           {doc.dmsSyncedAt && <KV label="Last simulated sync">{formatDateTime(doc.dmsSyncedAt)}</KV>}
@@ -246,6 +252,7 @@ type DocRow = DocumentRecord;
 export function DocumentTable({ docs, defaults, hideBorrower, exportName = 'documents', initialFilters, searchPlaceholder = 'Search title, reference, tags, file name…', toolbarExtra }: { docs: DocumentRecord[]; defaults?: DocDefaults; hideBorrower?: boolean; exportName?: string; initialFilters?: Record<string, string>; searchPlaceholder?: string; toolbarExtra?: React.ReactNode }) {
   const customers = useCollection('customers');
   const loans = useCollection('loans');
+  const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
   const [preview, setPreview] = useState<DocRow | null>(null);
@@ -260,6 +267,7 @@ export function DocumentTable({ docs, defaults, hideBorrower, exportName = 'docu
   const columns: Column<DocRow>[] = [
     { key: 'title', header: 'Document', accessor: (d) => `${d.title} ${d.fileName} ${d.referenceNo ?? ''} ${d.tags}`, render: (d) => <button className="flex max-w-[280px] items-start gap-1.5 text-left" onClick={() => setPreview(d)}><FileText size={15} className="mt-0.5 shrink-0 text-navy-600" /><span><span className="block font-medium text-navy-800 hover:underline">{d.title}</span><span className="block truncate text-[11px] text-slate-500">{d.fileName}{d.referenceNo ? ` · ${d.referenceNo}` : ''}</span></span></button> },
     { key: 'category', header: 'Category / type', accessor: (d) => `${d.category} ${d.docType ?? ''}`, render: (d) => <div className="text-xs"><div className="font-medium">{d.category}</div><div className="text-slate-500">{d.docType}</div></div> },
+    { key: 'source', header: 'Source', accessor: (d) => d.documentSource ?? (d.scanned ? 'Scanned upload' : 'Document register'), render: (d) => <div className="text-xs"><div>{d.documentSource ?? (d.scanned ? 'Scanned upload' : 'Document register')}</div>{d.edocRef && <div className="text-slate-500">{d.edocRef}</div>}</div> },
     ...(hideBorrower ? [] : [{ key: 'borrower', header: 'Borrower / loan', accessor: (d: DocRow) => `${custName(d.customerId)} ${acct(d.loanId)}`, render: (d: DocRow) => <div className="text-xs"><div className="font-medium">{d.customerId ? custName(d.customerId) : 'Bank-wide'}</div><div className="text-slate-500">{acct(d.loanId)}</div></div> } as Column<DocRow>]),
     { key: 'issue', header: 'Issued', accessor: (d) => d.issueDate ?? '', render: (d) => (d.issueDate ? formatDate(d.issueDate) : '—') },
     { key: 'expiry', header: 'Expiry', accessor: (d) => d.expiryDate ?? '', render: (d) => { const e = expiryState(d.expiryDate, today); return d.expiryDate ? <div className="text-xs"><div>{formatDate(d.expiryDate)}</div><StatusBadge status={e.state} /></div> : <span className="text-slate-400">—</span>; } },
@@ -274,6 +282,7 @@ export function DocumentTable({ docs, defaults, hideBorrower, exportName = 'docu
     { key: 'status', label: 'Status', options: toOptions(['Draft', 'Active', 'Archived']), accessor: (d) => d.status },
     { key: 'dms', label: 'DMS', options: toOptions(['Synced', 'Pending sync']), accessor: (d) => d.dmsStatus ?? 'Pending sync' },
     { key: 'conf', label: 'Confidentiality', options: toOptions(CONFIDENTIALITY), accessor: (d) => d.confidentiality ?? 'Internal' },
+    assignedRmAnyFilter(refs.rms.values(), (d) => (d.loanId ? [loans.find((l) => l.id === d.loanId)?.rmId] : d.customerId ? loans.filter((l) => l.customerId === d.customerId).map((l) => l.rmId) : [])),
   ];
 
   const archive = async (d: DocRow) => {

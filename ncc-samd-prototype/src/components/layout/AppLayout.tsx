@@ -6,6 +6,7 @@ import { HeaderSlotContext } from '../common/PageHeader';
 import { MainNav } from './MainNav';
 import { BrandLogo } from './BrandLogo';
 import { NotificationDrawer } from './NotificationDrawer';
+import { SupervisorPopupHost } from './SupervisorPopupHost';
 import { MODULES } from '../../data/modules';
 import { UI_PREFS_KEY } from '../../services/storage';
 import { formatDateTime } from '../../utils/format';
@@ -123,6 +124,7 @@ export function AppLayout() {
         </div>
       </div>
       <NotificationDrawer open={notifOpen} onClose={() => setNotifOpen(false)} />
+      <SupervisorPopupHost />
     </div>
   );
 }

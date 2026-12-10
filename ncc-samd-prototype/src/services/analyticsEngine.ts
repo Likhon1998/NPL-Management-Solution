@@ -11,6 +11,7 @@ import { ageingBucket } from '../utils/classification';
 import { loanSizeBand } from '../utils/loanSize';
 import { addDays } from '../utils/format';
 import { computeDashboard, matchesBorrowerFilter, type DashboardResult, type MonitoringData, type PortfolioFilters } from './monitoring';
+import { matchesSubProduct } from '../utils/subProduct';
 import { CASE_STAGES, isOpenCase } from './legalEngine';
 
 export type Scope = 'head' | 'region' | 'branch';
@@ -63,6 +64,7 @@ function loanInScope(data: MonitoringData, f: PortfolioFilters) {
     if (f.regionId && br.get(l.branchId)?.regionId !== f.regionId) return false;
     if (f.branchId && l.branchId !== f.branchId) return false;
     if (f.product && l.product !== f.product) return false;
+    if (f.subProduct && !matchesSubProduct(l, f.subProduct)) return false;
     if (!matchesBorrowerFilter(f.borrowerType, cust.get(l.customerId)?.borrowerType)) return false;
     if (f.loanSize && loanSizeBand(l.sanctionAmount) !== f.loanSize) return false;
     if (f.rmId && l.rmId !== f.rmId) return false;

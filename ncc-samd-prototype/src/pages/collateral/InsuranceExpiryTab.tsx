@@ -8,7 +8,8 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { Modal } from '../../components/modals/Modal';
 import { FormModal } from '../../components/modals/FormModal';
 import { Banner, Section, useAct } from '../../components/rm/ui';
-import { useCollection } from '../../hooks/useData';
+import { useCollection, useRefs } from '../../hooks/useData';
+import { assignedRmFilter } from '../../utils/rmFilter';
 import { getParamNumber } from '../../services/derived';
 import { buildSecurityRows, INSURANCE_STATUSES, type SecurityRow } from '../../services/collateralEngine';
 import {
@@ -27,6 +28,7 @@ export function InsuranceExpiryTab() {
   const loans = useCollection('loans');
   const customers = useCollection('customers');
   const valuations = useCollection('collateral_valuations');
+  const refs = useRefs();
   const act = useAct();
 
   const [windowFilter, setWindowFilter] = useState<WindowFilter>('all');
@@ -224,6 +226,7 @@ export function InsuranceExpiryTab() {
       options: [...new Set(allRows.map((r) => r.collateral.type))].map((t) => ({ value: t, label: t })),
       accessor: (r) => r.collateral.type,
     },
+    assignedRmFilter(refs.rms.values(), (r) => r.loan?.rmId),
   ];
 
   return (

@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp, ExternalLink, Search, UserRound } from 'lucide-react';
 import type { Customer, Loan, LoanClassification } from '../../types';
@@ -11,6 +11,7 @@ import { CLASSIFICATIONS } from '../../utils/classification';
 import { formatBDT, formatBDTCompact } from '../../utils/format';
 import { isLiveLoan } from '../../services/derived';
 import { loanDetailsPath } from '../../components/monitoring/links';
+import { assignedRmOptions, matchesAnyAssignedRm } from '../../utils/rmFilter';
 import { CustomersTab } from './CustomersTab';
 
 type Scope = 'all' | 'name' | 'cif' | 'account' | 'phone' | 'id';

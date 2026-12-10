@@ -30,6 +30,7 @@ const MAP: Record<string, Tone> = {
   Inbound: 'blue', Outbound: 'gray', Pending_: 'amber', Pending_Registration: 'amber',
   // RM performance / PTP & calls
   Calculated: 'blue', 'Pending Approval': 'amber', Paid: 'green', Cancelled: 'gray', 'Closed (No Action)': 'gray',
+  Retrieved: 'blue', 'Scanned upload': 'purple', 'eDOC API': 'blue',
   Inside: 'green', Outside: 'red', 'Not captured': 'gray',
   Commitment: 'green', 'Callback Requested': 'blue', 'No Response': 'amber', Other: 'gray',
   Manual: 'gray', Automatic: 'purple', Reassignment: 'blue', 'Auto-detected': 'purple',

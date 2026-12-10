@@ -51,6 +51,11 @@ export const departmentOptions = (): Option[] =>
     .filter((d) => d.status === 'Active')
     .map((d) => ({ value: d.id, label: `${d.name} (${d.tier})` }));
 
+export const unitOptions = (departmentId?: string): Option[] =>
+  getAll('org_units')
+    .filter((u) => u.status === 'Active' && (!departmentId || u.departmentId === departmentId))
+    .map((u) => ({ value: u.id, label: `${u.name} (${u.code})` }));
+
 export const lawChamberOptions = (): Option[] =>
   getAll('law_chambers')
     .filter((c) => c.status === 'Active')

@@ -297,7 +297,22 @@ export function buildM8To11(input: M8To11SeedInput): {
 
   const write_off_imports: WriteOffImport[] = [
     {
-      ...base('write_off_imports', 1, 20),
+      ...base('write_off_imports', 1, 28),
+      importType: 'Write-Off Loan Data',
+      fileName: 'Bank_WriteOff_Loan_Upload_Template_v1.csv',
+      uploadedAt: isoAt(rel(-28), 10, 15),
+      uploadedByName: 'Dr. Farhana Akter',
+      totalRows: 6,
+      validRows: 6,
+      failedRows: 0,
+      appliedCount: 6,
+      status: 'Completed',
+      errors: [],
+      remarks: 'Bank template SAM-WO-LOAN-BULK-v1: 6 write-off loan(s) loaded, 0 already written off, 0 error(s).',
+      templateCode: 'SAM-WO-LOAN-BULK-v1',
+    },
+    {
+      ...base('write_off_imports', 2, 20),
       importType: 'Write-Off Payments',
       fileName: 'WO_POST_RECOVERY_2026_11.csv',
       uploadedAt: isoAt(rel(-20), 11, 20),
@@ -308,7 +323,7 @@ export function buildM8To11(input: M8To11SeedInput): {
       appliedCount: 4,
       status: 'Completed',
       errors: [],
-      remarks: 'Simulated Write-Off Payments import: 4 applied, 0 skipped.',
+      remarks: 'Write-Off Payments import: 4 applied, 0 skipped.',
     },
   ];
 

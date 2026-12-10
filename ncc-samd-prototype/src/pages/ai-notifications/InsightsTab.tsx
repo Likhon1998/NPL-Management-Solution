@@ -12,6 +12,7 @@ import { isLiveLoan, riskScore } from '../../services/derived';
 import { addDays, formatBDT, todayISO } from '../../utils/format';
 import { BotAssistant } from './BotAssistant';
 import { MoreVertical } from 'lucide-react';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 interface Insight {
   id: string;
@@ -77,7 +78,10 @@ export function InsightsTab() {
     { key: 'cover', header: 'Security cover', align: 'right', accessor: (i) => i.cover, render: (i) => (i.cover >= 9 ? 'Unsecured' : `${i.cover.toFixed(2)}x`) },
     { key: 'suggestion', header: 'Suggested action', render: (i) => <span className="text-xs text-slate-700">{i.suggestion}</span>, accessor: (i) => i.suggestion },
   ];
-  const filters: FilterDef<Insight>[] = [{ key: 'band', label: 'Risk band', options: ['Critical', 'High', 'Medium', 'Low'].map((v) => ({ value: v, label: v })), accessor: (i) => i.band }];
+  const filters: FilterDef<Insight>[] = [
+    { key: 'band', label: 'Risk band', options: ['Critical', 'High', 'Medium', 'Low'].map((v) => ({ value: v, label: v })), accessor: (i) => i.band },
+    assignedRmFilter(refs.rms.values(), (i) => i.rmId),
+  ];
 
   const scheduleVisit = (i: Insight) => {
     createRecord('visits', { loanId: i.loanId, rmId: i.rmId, visitDate: addDays(todayISO(), 2), purpose: 'AI-suggested recovery visit', outcome: '', notes: i.suggestion, gpsVerified: false, status: 'Planned' });

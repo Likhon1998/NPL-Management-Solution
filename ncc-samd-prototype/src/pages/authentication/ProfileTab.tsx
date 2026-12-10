@@ -18,6 +18,8 @@ export function ProfileTab() {
   const refs = useRefs();
   const toast = useToast();
   const sessions = useCollection('sessions');
+  const departments = useCollection('departments');
+  const units = useCollection('org_units');
   const formId = useId().replace(/:/g, '');
   const [nonce, setNonce] = useState(0);
   const mine = sessions.filter((s) => s.userId === user?.id).sort((a, b) => b.loginAt.localeCompare(a.loginAt)).slice(0, 6);
@@ -41,6 +43,8 @@ export function ProfileTab() {
             { label: 'Username', value: user.username },
             { label: 'Role', value: role?.name },
             { label: 'Designation', value: user.designation },
+            { label: 'Department', value: departments.find((d) => d.id === user.departmentId)?.name ?? '—' },
+            { label: 'Unit', value: units.find((u) => u.id === user.unitId)?.name ?? 'Unassigned' },
             { label: 'Branch', value: refs.branchName(user.branchId) },
             { label: 'Email', value: user.email },
             { label: 'Mobile', value: user.phone },

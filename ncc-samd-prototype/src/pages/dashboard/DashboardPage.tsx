@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, Banknote, Briefcase, Gavel, Landmark, ShieldAlert, Trash2, TrendingDown, Wallet } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
@@ -29,7 +29,7 @@ export function DashboardPage() {
     <div>
       <PageHeader title="Head Office Dashboard" badge="Recovery" description={`Welcome back, ${firstName}. Every figure below is calculated live from LocalStorage and responds to the filters.`} />
 
-      <PortfolioFilterBar value={filters} onChange={setFilters} />
+      <PortfolioFilterBar value={filters} onChange={setFilters} extended />
 
       <Banner tone="info" className="mb-3" dismissKey="dashboard-scope-note">
         Portfolio balances (accounts, outstanding, overdue, NPL, SMA) are shown <b>as of {historical ? formatDate(d.asOf) : 'today'}</b>{historical ? ' (read from DPD history snapshots)' : ''}; recoveries, write-offs and activities are totalled <b>{filters.from || filters.to ? `for ${filters.from ? formatDate(filters.from) : 'the start'} – ${filters.to ? formatDate(filters.to) : 'today'}` : 'across all time (charts: last 12 months)'}</b>.

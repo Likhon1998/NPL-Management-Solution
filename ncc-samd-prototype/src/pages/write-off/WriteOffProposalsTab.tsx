@@ -1,4 +1,4 @@
-import { Ban, CheckCircle2, Eye, RotateCcw, Send, Stamp } from 'lucide-react';
+import { Ban, CheckCircle2, Eye, RotateCcw, Send, Stamp, Undo2 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import type { WriteOff } from '../../types';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -16,6 +16,7 @@ import { getParamNumber, getParamValue, getProvisionRate } from '../../services/
 import { advanceWriteOffStatus, executeWriteOffAccount } from '../../services/writeOffOps';
 import { formatBDT, formatDate, todayISO } from '../../utils/format';
 import { loanOptions, toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 const STATUSES: WriteOff['status'][] = ['Proposed', 'Under Review', 'Approved', 'Written Off', 'Rejected'];
 const REASONS = [
@@ -85,11 +86,13 @@ export function WriteOffProposalsTab() {
     { key: 'reason', header: 'Reason', width: '12rem', render: (w) => <span className="line-clamp-2 text-[11px]">{w.reason}</span> },
     { key: 'proposedDate', header: 'Proposed', width: '7rem', align: 'right', accessor: (w) => w.proposedDate, render: (w) => formatDate(w.proposedDate) },
     { key: 'approver', header: 'Decision by', width: '8.5rem', accessor: (w) => w.approver ?? '', render: (w) => <span className="line-clamp-2">{w.approver ?? '—'}</span> },
+    { key: 'assignedRm', header: 'RM', width: '7rem', accessor: (w) => refs.rmName(refs.loans.get(w.loanId)?.rmId), render: (w) => <span className="line-clamp-2 text-[11px]">{refs.loans.get(w.loanId)?.rmId ? refs.rmName(refs.loans.get(w.loanId)?.rmId) : 'Unassigned'}</span> },
     { key: 'status', header: 'Status', width: '6.75rem', render: (w) => <StatusBadge status={w.status} /> },
   ];
 
   const filters: FilterDef<WriteOff>[] = [
     { key: 'status', label: 'Status', options: toOptions(STATUSES), accessor: (w) => w.status },
+    assignedRmFilter(refs.rms.values(), (w) => refs.loans.get(w.loanId)?.rmId),
   ];
 
   const move = async (
@@ -272,6 +275,13 @@ export function WriteOffProposalsTab() {
           label: 'Re-open as proposal',
           icon: <RotateCcw size={15} />,
           hidden: (w) => w.status !== 'Rejected',
+          label: 'Step back one stage',
+          icon: <Undo2 size={15} />,
+          hidden: (w) => !describeStepBack('writeOff', w.id),
+          disabledReason: () => (!canPropose && !canApprove ? 'Requires Edit or Approve on Write-Off' : undefined),
+          onClick: (w) => void stepBack('writeOff', w.id, w.id),
+        },
+        {
           disabledReason: () => (!canPropose ? 'Requires Create or Edit on Write-Off' : undefined),
           onClick: async (w) => {
             if (!canPropose) return toast.error('Not allowed', 'Requires Create or Edit on Write-Off');

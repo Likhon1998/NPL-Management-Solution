@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, FileText, Play, RefreshCcw, Send, XCircle } from 'lucide-react';
+import { CheckCircle2, FileText, Play, RefreshCcw, Send, Undo2, XCircle } from 'lucide-react';
 import type { Restructuring } from '../../types';
 import { DataTable, type Column } from '../../components/tables/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -7,6 +7,8 @@ import { Modal } from '../../components/modals/Modal';
 import { Banner, KV, useAct, useCan } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { useConfirm } from '../../hooks/useConfirm';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import {
   approveProposal,
   rejectProposal,
@@ -15,6 +17,7 @@ import {
   submitProposal,
 } from '../../services/restructuringOps';
 import { formatBDT, formatDate } from '../../utils/format';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 type QueueFilter = 'Under Review' | 'Approved' | 'Draft' | 'Implemented' | 'Rejected' | 'All';
 
@@ -25,6 +28,7 @@ export function ApprovalQueueTab({ onOpenMemo }: { onOpenMemo: (id: string) => v
   const refs = useRefs();
   const confirm = useConfirm();
   const act = useAct();
+  const stepBack = useStepBack();
   const can = useCan();
   const canPropose = can('restructuring', 'create') || can('restructuring', 'edit');
   const canApprove = can('restructuring', 'approve');
@@ -206,6 +210,7 @@ export function ApprovalQueueTab({ onOpenMemo }: { onOpenMemo: (id: string) => v
       <DataTable<Restructuring>
         data={visible}
         columns={columns}
+        filters={[assignedRmFilter(refs.rms.values(), (r) => loanMap.get(r.loanId)?.rmId)]}
         exportName="restructuring_approval_queue"
         exportModule="Rescheduling & Restructuring"
         searchPlaceholder="Search approval queue by ID, borrower, loan account or memo…"
@@ -236,6 +241,11 @@ export function ApprovalQueueTab({ onOpenMemo }: { onOpenMemo: (id: string) => v
             {r.status === 'Rejected' && canPropose && (
               <button className="btn btn-secondary btn-sm" onClick={() => act(() => reopenProposal(r.id), 'Proposal re-opened as Draft')}>
                 <RefreshCcw size={13} /> Re-open
+              </button>
+            )}
+            {describeStepBack('restructuring', r.id) && (
+              <button className="btn btn-secondary btn-sm" title="Step back one stage" onClick={() => void stepBack('restructuring', r.id, r.id)}>
+                <Undo2 size={13} /> Step back
               </button>
             )}
             <button className="btn-icon" title="Open memo preview" onClick={() => onOpenMemo(r.id)}>

@@ -12,6 +12,7 @@ import { borrowerDirectory, type BorrowerRow } from '../../services/infoEngine';
 import { CLASSIFICATIONS } from '../../utils/classification';
 import { formatBDT, formatBDTCompact, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmAnyFilter } from '../../utils/rmFilter';
 
 type Row = BorrowerRow & { id: string };
 
@@ -34,6 +35,7 @@ export function DirectoryTab() {
     { key: 'name', header: 'Borrower', accessor: (r) => `${r.customer.name} ${r.customer.cif} ${r.customer.businessName}`, render: (r) => <div><div className="font-semibold text-navy-800">{r.customer.name}</div><div className="text-[11px] text-slate-500">{r.customer.cif} · {r.customer.businessName}</div></div> },
     { key: 'type', header: 'Segment', accessor: (r) => r.customer.borrowerType },
     { key: 'branch', header: 'Branch', accessor: (r) => refs.branchName(r.customer.branchId), render: (r) => <span className="text-xs">{refs.branchName(r.customer.branchId)}</span> },
+    { key: 'assignedRm', header: 'RM', accessor: (r) => [...new Set(r.loans.map((l) => (l.rmId ? refs.rmName(l.rmId) : 'Unassigned')))].join(', '), render: (r) => <span className="text-[11px]">{[...new Set(r.loans.map((l) => (l.rmId ? refs.rmName(l.rmId) : 'Unassigned')))].join(', ') || '—'}</span> },
     { key: 'group', header: 'Borrower group', accessor: (r) => r.customer.groupName ?? '', render: (r) => (r.customer.groupName ? <div className="text-xs"><div className="font-medium">{r.customer.groupName}</div><div className="text-slate-500">Group exposure {formatBDTCompact(r.groupExposure)}</div></div> : <span className="text-slate-400">—</span>) },
     { key: 'loans', header: 'Live loans', align: 'right', accessor: (r) => r.liveLoans, render: (r) => `${r.liveLoans} / ${r.loans.length}` },
     { key: 'out', header: 'Outstanding', align: 'right', accessor: (r) => r.outstanding, render: (r) => formatBDT(r.outstanding) },
@@ -53,6 +55,7 @@ export function DirectoryTab() {
     { key: 'case', label: 'Legal case', options: toOptions(['Open case']), accessor: (r) => (r.openCases ? 'Open case' : undefined) },
     { key: 'docs', label: 'Documents', options: toOptions(['Expired', 'Expiring soon']), accessor: (r) => (r.expiredDocs ? 'Expired' : r.expiringDocs ? 'Expiring soon' : undefined) },
     { key: 'director', label: 'Related party', options: toOptions(['Director related']), accessor: (r) => (r.customer.isDirectorRelated ? 'Director related' : undefined) },
+    assignedRmAnyFilter(refs.rms.values(), (r) => r.loans.map((l) => l.rmId)),
   ];
 
   return (

@@ -8,8 +8,11 @@ import { Section, useAct, useConfirm } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { calculateWriteOffRecovery } from '../../services/business';
 import { recordWriteOffPayment, reverseWriteOffPayment } from '../../services/writeOffOps';
-import { formatBDT, formatDate, todayISO } from '../../utils/format';
+import { formatBDT, formatDate, monthKey, todayISO } from '../../utils/format';
+import { overdueMonthMap, overdueMonthRowClass } from '../../utils/overdueMonths';
+import { OverdueMonthMark } from '../../components/common/OverdueMonthStrip';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 const METHODS: Recovery['mode'][] = ['Cash', 'Cheque', 'Bank Transfer', 'Auto-debit', 'Mobile Banking'];
 
@@ -17,7 +20,15 @@ export function WriteOffPaymentsTab() {
   const [params] = useSearchParams();
   const writeOffs = useCollection('write_offs');
   const recoveries = useCollection('recoveries');
+  const loans = useCollection('loans');
+  const history = useCollection('dpd_history');
   const refs = useRefs();
+  const overdueByLoan = useMemo(() => {
+    const maps = new Map<string, ReturnType<typeof overdueMonthMap>>();
+    loans.forEach((loan) => maps.set(loan.id, overdueMonthMap(loan, history.filter((snapshot) => snapshot.loanId === loan.id))));
+    return maps;
+  }, [history, loans]);
+  const monthState = (row: Recovery) => overdueByLoan.get(row.loanId)?.get(monthKey(row.date));
   const act = useAct();
   const confirm = useConfirm();
 
@@ -89,7 +100,7 @@ export function WriteOffPaymentsTab() {
   };
 
   const columns: Column<Recovery>[] = [
-    { key: 'date', header: 'Date', accessor: (r) => r.date, render: (r) => formatDate(r.date) },
+    { key: 'date', header: 'Date', accessor: (r) => r.date, render: (r) => <OverdueMonthMark state={monthState(r)} dateLabel={formatDate(r.date)} /> },
     {
       key: 'loan',
       header: 'Loan / Borrower',
@@ -124,6 +135,7 @@ export function WriteOffPaymentsTab() {
 
   const filters: FilterDef<Recovery>[] = [
     { key: 'mode', label: 'Method', options: toOptions(METHODS), accessor: (r) => r.mode },
+    assignedRmFilter(refs.rms.values(), (r) => refs.loans.get(r.loanId)?.rmId),
   ];
 
   return (
@@ -218,6 +230,8 @@ export function WriteOffPaymentsTab() {
           data={postWoRecoveries}
           columns={columns}
           filters={filters}
+          monthFilter={{ label: 'Month', accessor: (r) => r.date }}
+          rowClassName={(r) => overdueMonthRowClass(monthState(r))}
           dateFilter={{ label: 'Date', accessor: (r) => r.date }}
           exportName="write_off_payments"
           exportModule="Write-Off Management"

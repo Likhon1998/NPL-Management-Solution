@@ -15,6 +15,10 @@ import { useCanAccessLoan } from '../../hooks/useDataScope';
 import { useToast } from '../../hooks/useToast';
 import { ageingBucket } from '../../utils/classification';
 import { formatBDT, formatDate, formatDateTime, formatNumber, timeAgo } from '../../utils/format';
+import { inMonth, MonthFilter, monthTitle, monthsFrom } from '../../components/common/MonthFilter';
+import { OverdueMonthMark, OverdueMonthStrip } from '../../components/common/OverdueMonthStrip';
+import { overdueMonthMap, overdueMonthRowClass } from '../../utils/overdueMonths';
+import { monthKey } from '../../utils/format';
 import { calculatePTPKeptRatio } from '../../services/business';
 import { getProvisionRate } from '../../services/derived';
 import { reclassify } from '../../services/loanOps';
@@ -22,7 +26,12 @@ import { acknowledgeWarning } from '../../services/monitoringOps';
 import { allocateLoans } from '../../services/rmOps';
 import { getItem } from '../../services/storage';
 import { cn } from '../../utils/cn';
+import { resolveSubProduct } from '../../utils/subProduct';
 import { RecordRecoveryModal } from './RecordRecoveryModal';
+import { RmDetailsPanel } from '../../components/loan/RmDetails';
+import { formatEID } from '../../utils/format';
+import { ClosedAccountDetailsPanel } from './ClosedAccountsTab';
+import { LoanDocumentsPanel } from '../../components/docs/LoanDocumentsPanel';
 import { LoanFormModal } from './loanForm';
 import { DpdHistoryPanel } from './DpdHistoryPanel';
 import { SendSmsModal } from './SendSmsModal';
@@ -63,13 +72,13 @@ function Section({ title, action, children }: { title: string; action?: ReactNod
   );
 }
 
-function SimpleTable<T extends { id: string }>({ rows, cols, empty }: { rows: T[]; cols: { header: string; cell: (r: T) => ReactNode; right?: boolean }[]; empty: string }) {
+function SimpleTable<T extends { id: string }>({ rows, cols, empty, rowClassName }: { rows: T[]; cols: { header: string; cell: (r: T) => ReactNode; right?: boolean }[]; empty: string; rowClassName?: (row: T) => string | undefined }) {
   if (!rows.length) return <p className="rounded-lg border border-dashed border-slate-200 py-6 text-center text-xs text-slate-400">{empty}</p>;
   return (
     <div className="overflow-x-auto rounded-lg border border-slate-200">
       <table className="w-full min-w-max border-collapse">
         <thead><tr>{cols.map((c) => <th key={c.header} className={cn('th', c.right && 'text-right')}>{c.header}</th>)}</tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.id} className="hover:bg-slate-50">{cols.map((c) => <td key={c.header} className={cn('td', c.right && 'text-right tabular-nums')}>{c.cell(r)}</td>)}</tr>)}</tbody>
+        <tbody>{rows.map((r) => <tr key={r.id} className={cn('hover:bg-slate-50', rowClassName?.(r))}>{cols.map((c) => <td key={c.header} className={cn('td', c.right && 'text-right tabular-nums')}>{c.cell(r)}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
@@ -89,6 +98,7 @@ export function LoanDetailsPage() {
   const [assignOpen, setAssignOpen] = useState(false);
   const [callOpen, setCallOpen] = useState(false);
   const [smsOpen, setSmsOpen] = useState(false);
+  const [recoveryMonth, setRecoveryMonth] = useState('');
 
   const ptps = useCollection('ptps');
   const calls = useCollection('calls');
@@ -102,9 +112,11 @@ export function LoanDetailsPage() {
   const settlements = useCollection('settlements');
   const writeOffs = useCollection('write_offs');
   const restructurings = useCollection('restructurings');
+  const rescheduledInputs = useCollection('rescheduled_loan_inputs');
   const warnings = useCollection('early_warnings');
   const audits = useCollection('audit_logs');
   const comm = useCollection('comm_logs');
+  const dpdHistory = useCollection('dpd_history');
 
   const d = useMemo(() => {
     const by = <T extends { loanId: string }>(a: T[]) => a.filter((x) => x.loanId === loanId);
@@ -120,10 +132,11 @@ export function LoanDetailsPage() {
       settlements: by(settlements),
       writeOffs: by(writeOffs),
       restructurings: by(restructurings),
+      rescheduledInputs: by(rescheduledInputs).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
       warnings: by(warnings).filter((w) => w.status !== 'Resolved').sort((a, b) => (a.severity < b.severity ? -1 : 1)),
       comm: by(comm),
     };
-  }, [loanId, ptps, calls, visits, recoveries, collaterals, cases, notices, docs, settlements, writeOffs, restructurings, warnings, comm]);
+  }, [loanId, ptps, calls, visits, recoveries, collaterals, cases, notices, docs, settlements, writeOffs, restructurings, rescheduledInputs, warnings, comm]);
 
   if (!allowed || !loan) {
     return (
@@ -138,6 +151,9 @@ export function LoanDetailsPage() {
   const rm = refs.rms.get(loan.rmId);
   const kept = calculatePTPKeptRatio(d.ptps);
   const collected = d.recoveries.reduce((s, r) => s + r.amount, 0);
+  const recoveryMonths = monthsFrom(d.recoveries.map((r) => r.date));
+  const monthRecoveries = d.recoveries.filter((r) => inMonth(r.date, recoveryMonth));
+  const monthCollected = monthRecoveries.reduce((s, r) => s + r.amount, 0);
   const held = d.collaterals.filter((c) => c.status === 'Held' || c.status === 'Under Auction');
   const fsv = held.reduce((s, c) => s + c.forcedSaleValue, 0);
   const mv = held.reduce((s, c) => s + c.marketValue, 0);
@@ -173,8 +189,9 @@ export function LoanDetailsPage() {
             <dl className="space-y-1.5 text-[13px]">
               {[
                 ['Product', `${loan.product}${loan.retailType ? ` · ${loan.retailType}` : ''}`],
+                ['Sub-product', resolveSubProduct(loan)],
                 ['Branch / region', `${refs.branchName(loan.branchId)} / ${refs.branchRegionName(loan.branchId)}`],
-                ['Recovery manager', rm?.name ?? '—'],
+                ['Recovery manager', rm ? `${rm.name} · ${formatEID(rm.employeeId)}` : 'Unassigned'],
                 ['Relationship officer', loan.relationshipOfficer || '—'],
                 ['Monitoring officer', refs.userName(loan.monitoringOfficerId)],
                 ['Expiry date', formatDate(loan.maturityDate)],
@@ -197,7 +214,9 @@ export function LoanDetailsPage() {
             )}
           </Section>
         </div>
+        <RmDetailsPanel rmId={loan.rmId} />
         <DpdHistoryPanel key={loan.id} initialLoanId={loan.id} fixed />
+        <ClosedAccountDetailsPanel loan={loan} />
       </div>
     ),
 
@@ -208,6 +227,7 @@ export function LoanDetailsPage() {
             { label: 'Loan account no.', value: loan.accountNo },
             { label: 'Record ID', value: loan.id },
             { label: 'Loan product', value: loan.product },
+            { label: 'Sub-product', value: resolveSubProduct(loan) },
             { label: 'Loan status', value: <StatusBadge status={loan.status} /> },
             { label: 'Sanction date', value: formatDate(loan.sanctionDate) },
             { label: 'Sanctioned amount', value: formatBDT(loan.sanctionAmount) },
@@ -218,11 +238,16 @@ export function LoanDetailsPage() {
             { label: 'Interest rate (p.a.)', value: `${loan.interestRate}%` },
             { label: 'Installment', value: `${formatBDT(loan.emi)} · ${loan.installmentFrequency}` },
             { label: 'Branch', value: refs.branchName(loan.branchId) },
-            { label: 'Recovery Manager', value: rm?.name ?? '—' },
+            { label: 'Recovery Manager', value: rm ? `${rm.name} · ${formatEID(rm.employeeId)} · ${rm.designation} · ${rm.phone}` : 'Unassigned' },
             { label: 'Relationship officer', value: loan.relationshipOfficer || '—' },
             { label: 'monitoring officer', value: refs.userName(loan.monitoringOfficerId) },
             { label: 'Created', value: formatDateTime(loan.createdAt) },
             { label: 'Last updated', value: `${formatDateTime(loan.updatedAt)} (${timeAgo(loan.updatedAt)})` },
+            ...(loan.status === 'Closed' ? [
+              { label: 'CBS closure date', value: loan.closedAccountDetails ? formatDate(loan.closedAccountDetails.closureDate) : 'Not fetched from CBS' },
+              { label: 'CBS closure mode', value: loan.closedAccountDetails?.closureMode ?? 'Not fetched from CBS' },
+              { label: 'CBS closure reference', value: loan.closedAccountDetails?.closureReference ?? 'Not fetched from CBS' },
+            ] : []),
           ]}
         />
       </Section>
@@ -318,9 +343,22 @@ export function LoanDetailsPage() {
     ),
 
     recoveries: (
-      <Section title={`Recovery activities · ${formatBDT(collected)} collected`} action={<button className="btn btn-primary btn-sm" disabled={loan.outstanding <= 0} onClick={() => setRecoverFor(loan)}><Plus size={14} /> Record recovery</button>}>
+      <Section
+        title={`Recovery activities · ${formatBDT(collected)} collected`}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <MonthFilter value={recoveryMonth} months={recoveryMonths} onChange={setRecoveryMonth} />
+            <button className="btn btn-primary btn-sm" disabled={loan.outstanding <= 0} onClick={() => setRecoverFor(loan)}><Plus size={14} /> Record recovery</button>
+          </div>
+        }
+      >
+        {recoveryMonth && (
+          <p className="mb-2 text-xs text-slate-500">
+            {monthRecoveries.length} collection{monthRecoveries.length === 1 ? '' : 's'} in {monthTitle(recoveryMonth)} · {formatBDT(monthCollected)}
+          </p>
+        )}
         <SimpleTable
-          rows={d.recoveries}
+          rows={monthRecoveries}
           empty="No recoveries recorded yet."
           cols={[
             { header: 'Date', cell: (r) => formatDate(r.date) },
@@ -415,14 +453,7 @@ export function LoanDetailsPage() {
 
     documents: (
       <Section title="Documents" action={<Link to={`/documentation/borrowers/${loan.customerId}?tab=documents`} className="text-xs font-medium text-navy-600 hover:underline">Borrower documents</Link>}>
-        <SimpleTable rows={d.docs} empty="No document is attached to this account." cols={[
-          { header: 'Title', cell: (x) => <span className="font-medium">{x.title}</span> },
-          { header: 'Category', cell: (x) => x.category },
-          { header: 'File', cell: (x) => <span className="text-xs text-slate-500">{x.fileName} · {x.fileSizeKb} KB</span> },
-          { header: 'Version', right: true, cell: (x) => `v${x.version}` },
-          { header: 'Uploaded', cell: (x) => formatDate(x.createdAt) },
-          { header: 'Status', cell: (x) => <StatusBadge status={x.status} /> },
-        ]} />
+        <LoanDocumentsPanel loan={loan} docs={d.docs} />
       </Section>
     ),
 
@@ -449,6 +480,50 @@ export function LoanDetailsPage() {
             { header: 'New installment', right: true, cell: (r) => formatBDT(r.newEmi) },
             { header: 'Status', cell: (r) => <StatusBadge status={r.status} /> },
           ]} />
+        </Section>
+        <Section title="Manually entered rescheduled-loan data" action={<Link to="/restructuring?tab=manual-input" className="text-xs font-medium text-navy-600 hover:underline">Manual Input for Rescheduled Loans</Link>}>
+          <SimpleTable rows={d.rescheduledInputs} empty="No manually uploaded rescheduled-loan data or CBS schedule is stored for this account." cols={[
+            { header: 'Record', cell: (r) => r.id },
+            { header: 'Source', cell: (r) => r.source },
+            { header: 'Reschedule date', cell: (r) => formatDate(r.rescheduleDate) },
+            { header: 'Tenure', right: true, cell: (r) => `${r.newTenureMonths} m` },
+            { header: 'Rate', right: true, cell: (r) => `${r.newInterestRate}%` },
+            { header: 'Installment', right: true, cell: (r) => formatBDT(r.newEmi) },
+            { header: 'CBS schedule', cell: (r) => `${r.schedule.length} installment(s) · ${r.scheduleRef}` },
+            { header: 'State', cell: (r) => <StatusBadge status={r.reversed ? 'Reversed' : r.kind === 'CBS schedule' ? 'CBS schedule' : 'Applied'} /> },
+          ]} />
+          {d.rescheduledInputs[0] && (
+            <div className="mt-3 overflow-x-auto">
+              <div className="mb-1 text-xs font-semibold text-slate-600">Latest CBS schedule · {d.rescheduledInputs[0].scheduleRef}</div>
+              <table className="min-w-full text-left text-xs">
+                <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="px-2 py-1.5">No</th>
+                    <th className="px-2 py-1.5">Due date</th>
+                    <th className="px-2 py-1.5 text-right">Principal</th>
+                    <th className="px-2 py-1.5 text-right">Interest</th>
+                    <th className="px-2 py-1.5 text-right">Installment</th>
+                    <th className="px-2 py-1.5 text-right">Balance after</th>
+                    <th className="px-2 py-1.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.rescheduledInputs[0].schedule.slice(0, 12).map((row) => (
+                    <tr key={row.installmentNo} className={row.status === 'Overdue' ? 'border-t border-slate-100 bg-red-50' : 'border-t border-slate-100'}>
+                      <td className="px-2 py-1">{row.installmentNo}</td>
+                      <td className="px-2 py-1">{formatDate(row.dueDate)}</td>
+                      <td className="px-2 py-1 text-right">{formatBDT(row.principal)}</td>
+                      <td className="px-2 py-1 text-right">{formatBDT(row.interest)}</td>
+                      <td className="px-2 py-1 text-right">{formatBDT(row.installmentAmount)}</td>
+                      <td className="px-2 py-1 text-right">{formatBDT(row.balanceAfter)}</td>
+                      <td className="px-2 py-1"><StatusBadge status={row.status} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {d.rescheduledInputs[0].schedule.length > 12 && <p className="mt-1 text-[11px] text-slate-500">Showing the first 12 of {d.rescheduledInputs[0].schedule.length} installments. The full schedule is on Manual Input for Rescheduled Loans.</p>}
+            </div>
+          )}
         </Section>
         <Section title="Write-off proposals">
           <SimpleTable rows={d.writeOffs} empty="No write-off proposal." cols={[

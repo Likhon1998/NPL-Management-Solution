@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   BellRing,
   Building2,
   CalendarPlus,
   CheckCheck,
+  FileText,
   LayoutDashboard,
   ListChecks,
   MailWarning,
@@ -21,7 +22,8 @@ import { Banner } from '../../components/rm/ui';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
-import { useCollection } from '../../hooks/useData';
+import { useCollection, useRefs } from '../../hooks/useData';
+import { assignedRmFilter } from '../../utils/rmFilter';
 import { useDataScope, useVisibleCustomers, useVisibleLoans } from '../../hooks/useDataScope';
 import { useToast } from '../../hooks/useToast';
 import {
@@ -62,6 +64,7 @@ export function ReminderHistoryPage() {
     [remindersRaw, scope],
   );
   const toast = useToast();
+  const refs = useRefs();
   const [, setSearchParams] = useSearchParams();
 
   const [manual, setManual] = useState(false);
@@ -200,6 +203,7 @@ export function ReminderHistoryPage() {
     { key: 'channel', label: 'Channel', options: toOptions(REM_CHANNELS), accessor: (r) => r.channel },
     { key: 'status', label: 'Status', options: toOptions(REM_STATUSES), accessor: (r) => r.status },
     { key: 'source', label: 'Source', options: toOptions(SOURCES), accessor: (r) => r.source },
+    assignedRmFilter(refs.rms.values(), (r) => lookups.loanById.get(r.loanId)?.rmId),
   ];
 
   const detailPanel = (
@@ -248,9 +252,14 @@ export function ReminderHistoryPage() {
     <ModulePage
       moduleKey="reminder-history"
       actions={
-        <button className="btn btn-primary" onClick={() => setManual(true)}>
-          <Send size={15} /> Send Manual Reminder
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/reminder-letters" className="btn btn-secondary">
+            <FileText size={15} /> Reminder Letters
+          </Link>
+          <button className="btn btn-primary" onClick={() => setManual(true)}>
+            <Send size={15} /> Send Manual Reminder
+          </button>
+        </div>
       }
     >
       <Banner tone="warning" title="Simulated Reminder Monitoring:" className="mb-3" dismissKey="reminder-simulated">

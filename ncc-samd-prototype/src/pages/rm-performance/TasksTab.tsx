@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlarmClock, CheckCircle2, ClipboardList, Lightbulb, ListTodo, MoreVertical, Plus, Timer } from 'lucide-react';
+import { AlarmClock, CheckCircle2, ClipboardList, Lightbulb, ListTodo, MoreVertical, Plus, Timer, Undo2 } from 'lucide-react';
 import type { RmTask } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
@@ -13,6 +13,8 @@ import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeli
 import { Banner, KpiGrid, LoanCell, useAct, useConfirm, useRmData } from '../../components/rm/ui';
 import type { FieldDef } from '../../components/forms/types';
 import { useRefs } from '../../hooks/useData';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { createTask, createTasksFromSuggestions, reassignTask, setTaskStatus, updateTask } from '../../services/rmOps';
 import { PRIORITY_RANK, TASK_CATEGORIES, TASK_PRIORITIES, TASK_STATUSES, isOpenTask, isTaskOverdue, suggestTasks, isLiveLoan } from '../../services/rmEngine';
 import { formatDate, formatDateTime, todayISO } from '../../utils/format';
@@ -24,6 +26,7 @@ export function TasksTab() {
   const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const [params, setParams] = useSearchParams();
   const today = todayISO();
   const [form, setForm] = useState<{ task?: RmTask; presetLoanId?: string; presetRmId?: string } | null>(null);
@@ -135,6 +138,7 @@ export function TasksTab() {
               { label: 'Edit', onClick: () => setForm({ task: t }), hidden: !isOpenTask(t) },
               { label: 'Reassign', onClick: () => setReassign(t), hidden: !isOpenTask(t) },
               { label: 'Reopen', onClick: () => act(() => setTaskStatus(t.id, 'Open'), 'Task reopened'), hidden: t.status !== 'In Progress' },
+              { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('task', t.id), onClick: () => void stepBack('task', t.id, t.title) },
               { label: 'Cancel task', danger: true, divider: true, onClick: () => void cancel(t), hidden: !isOpenTask(t) },
             ]}
           />

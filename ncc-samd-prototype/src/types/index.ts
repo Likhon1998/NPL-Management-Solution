@@ -55,6 +55,8 @@ export interface User extends BaseEntity {
   branchId: string;
   regionId?: string;
   departmentId?: string;
+  /** Organizational unit within a department (unit-level user organization). */
+  unitId?: string;
   status: 'Active' | 'Inactive' | 'Locked';
   loginPassword: string;
   failedAttempts: number;
@@ -158,6 +160,44 @@ export interface Guarantor extends BaseEntity {
 export type LoanClassification = 'Standard' | 'SMA' | 'Sub-Standard' | 'Doubtful' | 'Bad/Loss';
 export type LoanStatus = 'Active' | 'Rescheduled' | 'In Litigation' | 'Settled' | 'Written Off' | 'Closed';
 
+export interface ClosedAccountDetails {
+  accountNo: string;
+  cif: string;
+  cbsStatus: 'CLOSED';
+  closureDate: string;
+  closureReason: string;
+  closureMode: 'Full repayment' | 'Settlement' | 'Write-off closure' | 'Transfer / adjustment';
+  closureReference: string;
+  closedAtBranch: string;
+  outstandingAtClosure: number;
+  finalRecoveryAmount: number;
+  totalRecovered: number;
+  lastPaymentDate?: string;
+  lastPaymentAmount?: number;
+  securityReleased: boolean;
+  securityReleaseDate?: string;
+  lienReleased: boolean;
+  nocIssued: boolean;
+  nocReference?: string;
+  nocDate?: string;
+  product: string;
+  subProduct: string;
+  sanctionAmount: number;
+  disbursementDate: string;
+  maturityDate: string;
+  fetchedAt: string;
+  cbsRef: string;
+  source: 'CBS API';
+  apiVersion: string;
+  completedFields: string[];
+}
+
+export interface ClosedAccountFetchHistory {
+  fetchedAt: string;
+  cbsRef: string;
+  fetchedBy: string;
+}
+
 export interface Loan extends BaseEntity {
   accountNo: string;
   customerId: string;
@@ -165,6 +205,10 @@ export interface Loan extends BaseEntity {
   /** Assigned Recovery Manager; empty string when unassigned */
   rmId: string;
   product: string;
+  /** CBS sub-product name used to filter loans by loan type. */
+  subProduct?: string;
+  /** CBS when the name came from the CBS feed; CBS catalogue when the modified mapping completed a missing name. */
+  subProductSource?: 'CBS' | 'CBS catalogue';
   retailType?: RetailType;
   sanctionDate: string;
   /** Expiry date of the facility (BRD field: Expiry date) */
@@ -213,6 +257,9 @@ export interface Loan extends BaseEntity {
   /** monitoring officer (a supervisor / head-office user) */
   monitoringOfficerId: string;
   lastPaymentDate?: string;
+  /** Closed-account details fetched from the modified CBS API. */
+  closedAccountDetails?: ClosedAccountDetails;
+  closedAccountFetchHistory?: ClosedAccountFetchHistory[];
 }
 
 export interface RecoveryManager extends BaseEntity {
@@ -258,6 +305,39 @@ export interface Recovery extends BaseEntity {
   ptpId?: string;
   source?: 'Collection' | 'PTP' | 'Settlement' | 'Restructuring' | 'Auction / Legal' | 'Post Write-off';
   allocation?: PaymentAllocation;
+}
+
+/** RM end-of-month manual parking entry against a loan (temporary hold until cleared against official posting). */
+export type ParkingType =
+  | 'Recovery Parking'
+  | 'Interest Parking'
+  | 'Charge Parking'
+  | 'Adjustment Parking'
+  | 'Suspense Parking';
+
+export type ParkingStatus = 'Draft' | 'Posted' | 'Cleared' | 'Reversed';
+
+export interface ParkingEntry extends BaseEntity {
+  loanId: string;
+  customerId: string;
+  rmId: string;
+  branchId: string;
+  /** Month the entry belongs to (YYYY-MM) — end-of-month parking period */
+  parkingMonth: string;
+  entryDate: string;
+  amount: number;
+  parkingType: ParkingType;
+  status: ParkingStatus;
+  reference: string;
+  remarks: string;
+  postedAt?: string;
+  postedByName?: string;
+  clearedAt?: string;
+  clearedByName?: string;
+  clearRemarks?: string;
+  reversedAt?: string;
+  reversedByName?: string;
+  reverseRemarks?: string;
 }
 
 export type PtpStatus = 'Pending' | 'Kept' | 'Partially Kept' | 'Broken' | 'Rescheduled';
@@ -564,7 +644,33 @@ export interface DocumentRecord extends BaseEntity {
   alertAckNote?: string;
   /** Expiry date the acknowledgement applies to (a renewal with a new date resets the alert) */
   alertAckFor?: string;
+  /** Scanned file uploaded against a loan, or a scan retrieved from eDOC */
+  scanned?: boolean;
+  documentSource?: 'Scanned upload' | 'eDOC API';
+  /** Bank eDOC reference when the document was retrieved or registered */
+  edocRef?: string;
+  edocStatus?: 'Retrieved' | 'Registered';
+  edocSyncedAt?: string;
 }
+
+/** Who should see this notification in Alerts / pop-ups. */
+export type NotificationAudience = 'All' | 'Supervisor' | 'User';
+
+/** RM activity that can trigger a supervisor pop-up. */
+export type RmActivityKind =
+  | 'PTP'
+  | 'PTP Payment'
+  | 'PTP Broken'
+  | 'PTP Kept'
+  | 'Call'
+  | 'Visit'
+  | 'Visit Geofence'
+  | 'Recovery'
+  | 'Escalation'
+  | 'Parking'
+  | 'Task'
+  | 'GPS'
+  | 'Other';
 
 export interface AppNotification extends BaseEntity {
   title: string;
@@ -573,6 +679,18 @@ export interface AppNotification extends BaseEntity {
   route: string;
   read: boolean;
   source: string;
+  /** Defaults to All for legacy/system alerts */
+  audience?: NotificationAudience;
+  /** When audience is User */
+  userId?: string;
+  /** Show automatic pop-up for supervisors (and keep in Alerts) */
+  popup?: boolean;
+  /** Set when the supervisor dismisses the pop-up (still unread in drawer until marked) */
+  popupDismissed?: boolean;
+  /** Optional RM activity classification */
+  activityKind?: RmActivityKind;
+  rmId?: string;
+  loanId?: string;
 }
 
 export interface BotCampaign extends BaseEntity {
@@ -698,8 +816,11 @@ export interface WriteOffFollowUp extends BaseEntity {
   remarks: string;
 }
 
+export type WriteOffImportType = 'Write-Off Loan Data' | 'Write-Off Payments' | 'Write-Off Proposals';
+
 export interface WriteOffImport extends BaseEntity {
-  importType: 'Write-Off Payments' | 'Write-Off Proposals';
+  /** Primary: bank template for manual write-off loan register. Payments/Proposals are supporting uploads. */
+  importType: WriteOffImportType;
   fileName: string;
   uploadedAt: string;
   uploadedByName: string;
@@ -710,6 +831,8 @@ export interface WriteOffImport extends BaseEntity {
   status: 'Completed' | 'Completed with errors' | 'Failed';
   errors: { row: number; accountNo: string; message: string }[];
   remarks: string;
+  /** Bank template code when upload used the official layout */
+  templateCode?: string;
 }
 
 export interface Collateral extends BaseEntity {
@@ -1096,6 +1219,45 @@ export interface Reminder extends BaseEntity {
   retryOfId?: string;
 }
 
+export type LetterType = '1st Reminder' | '2nd Reminder' | 'Final Reminder' | 'Guarantor Notice' | 'Custom';
+export type LetterRecipientMode = 'Borrower' | 'Guarantor' | 'Borrower And Guarantor';
+export type ReminderLetterStatus = 'Generated' | 'Printed' | 'Dispatched';
+
+/** Formal postal / hand-delivery reminder letter template (A4 print). */
+export interface LetterTemplate extends BaseEntity {
+  name: string;
+  letterType: LetterType;
+  language: 'Bangla' | 'English';
+  recipientMode: LetterRecipientMode;
+  subject: string;
+  body: string;
+  status: ActiveStatus;
+}
+
+/** One generated reminder letter ready for bulk print / dispatch logging. */
+export interface ReminderLetter extends BaseEntity {
+  batchId: string;
+  referenceNo: string;
+  loanId: string;
+  customerId: string;
+  templateId: string;
+  templateName: string;
+  letterType: LetterType;
+  language: 'Bangla' | 'English';
+  recipientType: 'Borrower' | 'Guarantor';
+  recipientName: string;
+  recipientAddress: string;
+  subject: string;
+  body: string;
+  status: ReminderLetterStatus;
+  printedAt?: string;
+  dispatchedAt?: string;
+  dispatchNote?: string;
+  commLogId?: string;
+  branchId?: string;
+  accountNo?: string;
+}
+
 export interface Job extends BaseEntity {
   name: string;
   jobType: string;
@@ -1282,12 +1444,56 @@ export interface SavedReport extends BaseEntity {
   /** Filters added with the Report Center */
   regionId?: string;
   product?: string;
+  subProduct?: string;
   borrowerType?: string;
   loanSize?: string;
   rmId?: string;
   dpdBucket?: string;
   groupBy?: string;
   topN?: number;
+  /** Official bank template code when saved from Report Center */
+  templateCode?: string;
+}
+
+/** Bank-issued report template / format registered for the Report Module. */
+export type BankReportFormat = 'Excel-compatible CSV' | 'Print / PDF Layout' | 'CSV + Print Layout' | 'Bank Excel (.xlsx)';
+
+export interface BankReportTemplate extends BaseEntity {
+  /** Official bank code, e.g. SAM-RPT-001 */
+  code: string;
+  name: string;
+  /** Matches reportEngine group labels */
+  category: string;
+  /** Links to reportEngine REPORT_CATALOG type */
+  engineReportType: string;
+  version: string;
+  issuedBy: string;
+  /** Bank circular / memo reference */
+  circularRef: string;
+  format: BankReportFormat;
+  status: ActiveStatus;
+  effectiveFrom: string;
+  description: string;
+  /** Suggested download file stem (without date) */
+  fileName: string;
+  paperSize: 'A4' | 'Letter';
+  orientation: 'Portrait' | 'Landscape';
+  /** Lines printed above the data grid (bank letterhead) */
+  headerLine1: string;
+  headerLine2: string;
+  footerNote: string;
+  /** Original bank-issued Excel file name */
+  excelFileName?: string;
+  /** MIME of uploaded bank Excel */
+  excelMime?: string;
+  /** Base64 of the bank-provided .xlsx/.xls file (without data: prefix) */
+  excelBase64?: string;
+  /** When the bank Excel file was uploaded */
+  excelUploadedAt?: string;
+  /** 1-based header row in the bank Excel (auto-detected if omitted) */
+  excelHeaderRow?: number;
+  /** Sheet name to fill; defaults to first sheet */
+  excelSheetName?: string;
 }
 
 export type DpdSnapshotSource = 'Month-end' | 'Daily sync' | 'CBS Import' | 'Payment' | 'Reclassification' | 'Manual edit';
@@ -1383,6 +1589,22 @@ export interface Allocation extends BaseEntity {
   movedOpenItems?: number;
 }
 
+/** Bulk upload of RM account assignment rows (bank-issued CSV template). */
+export interface RmAssignmentImport extends BaseEntity {
+  fileName: string;
+  uploadedAt: string;
+  uploadedByName: string;
+  totalRows: number;
+  validRows: number;
+  failedRows: number;
+  appliedCount: number;
+  status: 'Completed' | 'Completed with errors' | 'Failed';
+  errors: { row: number; accountNo: string; message: string }[];
+  remarks: string;
+  batchId: string;
+  templateCode?: string;
+}
+
 /** Incentive rates – a configurable prototype assumption, not a bank policy. */
 export interface IncentiveConfig extends BaseEntity {
   name: string;
@@ -1471,6 +1693,86 @@ export interface Attachment extends BaseEntity {
   uploadedByName: string;
 }
 
+export type RescheduledScheduleStatus = 'Paid' | 'Due' | 'Overdue' | 'Scheduled';
+
+/** One installment returned by the simulated CBS schedule service for a rescheduled loan. */
+export interface RescheduledScheduleRow {
+  installmentNo: number;
+  dueDate: string;
+  principal: number;
+  interest: number;
+  installmentAmount: number;
+  balanceAfter: number;
+  status: RescheduledScheduleStatus;
+}
+
+/** Snapshot of the loan fields changed when manually uploaded reschedule data is applied. */
+export interface RescheduledLoanPrevious {
+  status: LoanStatus;
+  tenureMonths: number;
+  interestRate: number;
+  emi: number;
+  maturityDate: string;
+  recoveryStatus: RecoveryStatus;
+  installmentFrequency: InstallmentFrequency;
+  oldestUnpaidDueDate?: string;
+  installmentCredit: number;
+}
+
+/** Manually uploaded or entered rescheduled-loan data, with the schedule retrieved from CBS. */
+export interface RescheduledLoanInput extends BaseEntity {
+  loanId: string;
+  accountNo: string;
+  cif: string;
+  rescheduleDate: string;
+  rescheduleCount: number;
+  downPaymentAmount: number;
+  outstandingAtReschedule: number;
+  financedAmount: number;
+  newTenureMonths: number;
+  newInterestRate: number;
+  newEmi: number;
+  gracePeriodMonths: number;
+  newMaturityDate: string;
+  remarks?: string;
+  source: 'Manual upload' | 'Manual entry' | 'Sample file' | 'CBS schedule';
+  fileName?: string;
+  importId?: string;
+  kind: 'Applied data' | 'CBS schedule';
+  scheduleSource: 'CBS';
+  scheduleRef: string;
+  scheduleFetchedAt: string;
+  schedule: RescheduledScheduleRow[];
+  applied: boolean;
+  reversed: boolean;
+  reversedAt?: string;
+  previousLoan?: RescheduledLoanPrevious;
+  uploadedByName: string;
+}
+
+export interface RescheduledLoanImportError {
+  row: number;
+  accountNo: string;
+  message: string;
+}
+
+/** One manual upload of rescheduled-loan data. */
+export interface RescheduledLoanImport extends BaseEntity {
+  fileName: string;
+  fileSizeKb: number;
+  uploadedAt: string;
+  uploadedByName: string;
+  source: 'Manual upload' | 'Sample file';
+  totalRows: number;
+  validRows: number;
+  failedRows: number;
+  appliedRows: number;
+  status: 'Completed' | 'Completed with errors' | 'Failed' | 'Reversed';
+  errors: RescheduledLoanImportError[];
+  remarks: string;
+  inputIds: string[];
+}
+
 /** Map of every persisted collection to its record type. */export interface CollectionMap {
   guarantors: Guarantor;
   court_diary: CourtDiaryEntry;
@@ -1481,6 +1783,7 @@ export interface Attachment extends BaseEntity {
   legal_referrals: LegalReferral;
   rm_tasks: RmTask;
   allocations: Allocation;
+  rm_assignment_imports: RmAssignmentImport;
   call_schedules: CallSchedule;
   incentive_configs: IncentiveConfig;
   incentives: Incentive;
@@ -1499,6 +1802,7 @@ export interface Attachment extends BaseEntity {
   loans: Loan;
   rms: RecoveryManager;
   recoveries: Recovery;
+  parking_entries: ParkingEntry;
   ptps: Ptp;
   calls: CallLog;
   visits: Visit;
@@ -1520,6 +1824,8 @@ export interface Attachment extends BaseEntity {
   lookups: Lookup;
   holidays: Holiday;
   templates: MessageTemplate;
+  letter_templates: LetterTemplate;
+  reminder_letters: ReminderLetter;
   gateways: Gateway;
   comm_rules: CommRule;
   reminders: Reminder;
@@ -1532,6 +1838,7 @@ export interface Attachment extends BaseEntity {
   settlements: Settlement;
   sessions: Session;
   saved_reports: SavedReport;
+  bank_report_templates: BankReportTemplate;
   law_chambers: LawChamber;
   newspapers: Newspaper;
   valuation_vendors: ValuationVendor;
@@ -1541,6 +1848,8 @@ export interface Attachment extends BaseEntity {
   departments: Department;
   recovery_configs: RecoveryConfig;
   unified_comm_logs: UnifiedCommLog;
+  rescheduled_loan_inputs: RescheduledLoanInput;
+  rescheduled_loan_imports: RescheduledLoanImport;
 }
 
 export type CollectionName = keyof CollectionMap;

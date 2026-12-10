@@ -1337,6 +1337,20 @@ html[data-bank='nrb'] .ncc-copyright {
   .login-hero__fmt {
     display: none !important;
   }
+
+  /* Reminder letter bulk print: one A4 sheet per letter */
+  .letter-sheet {
+    page-break-after: always;
+    break-after: page;
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 18mm 16mm !important;
+  }
+  .letter-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
 }
 
 /* ─── Login page — match provided bank mock (building bg + left hero + right card) ─── */
@@ -1469,7 +1483,7 @@ html[data-bank='nrb'] .ncc-copyright {
 .login-card {
   width: 100%;
   max-width: 400px;
-  overflow: hidden;
+  overflow: visible;
   border-radius: 16px;
   background: #fff;
   box-shadow:

@@ -1,13 +1,16 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, Gavel, Hammer, LockOpen, Pencil, Plus, RefreshCw } from 'lucide-react';
+import { Eye, Gavel, Hammer, LockOpen, Pencil, Plus, RefreshCw, Undo2 } from 'lucide-react';
 import type { Collateral } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Modal } from '../../components/modals/Modal';
-import { useCollection } from '../../hooks/useData';
+import { useCollection, useRefs } from '../../hooks/useData';
+import { assignedRmFilter } from '../../utils/rmFilter';
 import { useConfirm } from '../../hooks/useConfirm';
 import { useToast } from '../../hooks/useToast';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { getParamNumber, isLiveLoan } from '../../services/derived';
 import { buildSecurityRows, INSURANCE_STATUSES, type SecurityRow } from '../../services/collateralEngine';
 import { updateRecord } from '../../services/repository';
@@ -20,9 +23,11 @@ export function SecurityListTab({ onOpenTab }: { onOpenTab: (tab: string) => voi
   const loans = useCollection('loans');
   const customers = useCollection('customers');
   const valuations = useCollection('collateral_valuations');
+  const refs = useRefs();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const toast = useToast();
+  const stepBack = useStepBack();
 
   const [editing, setEditing] = useState<Collateral | null>(null);
   const valMonths = getParamNumber('COL_VALUATION_VALIDITY', 36);
@@ -152,6 +157,7 @@ export function SecurityListTab({ onOpenTab }: { onOpenTab: (tab: string) => voi
     { key: 'type', label: 'Security Type', options: typeOptions, accessor: (r) => r.collateral.type },
     { key: 'insurance', label: 'Insurance Status', options: toOptions(INSURANCE_STATUSES), accessor: (r) => r.insuranceStatus },
     { key: 'status', label: 'Status', options: toOptions(['Held', 'Under Auction', 'Sold', 'Released']), accessor: (r) => r.collateral.status },
+    assignedRmFilter(refs.rms.values(), (r) => r.loan?.rmId),
   ];
 
   return (
@@ -206,6 +212,11 @@ export function SecurityListTab({ onOpenTab }: { onOpenTab: (tab: string) => voi
                   <Gavel size={15} />
                 </button>
               </>
+            )}
+            {describeStepBack('collateral', r.collateral.id) && (
+              <button className="btn-icon" title="Step back one stage" onClick={() => void stepBack('collateral', r.collateral.id, r.collateral.type)}>
+                <Undo2 size={15} />
+              </button>
             )}
             {r.collateral.status === 'Under Auction' && (
               <button

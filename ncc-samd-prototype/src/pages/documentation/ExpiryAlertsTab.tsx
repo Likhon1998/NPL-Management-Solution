@@ -15,6 +15,7 @@ import type { ExpiryAlert } from '../../services/infoEngine';
 import { acknowledgeExpiryAlert } from '../../services/infoOps';
 import { formatDate } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmAnyFilter } from '../../utils/rmFilter';
 
 type Row = ExpiryAlert & { id: string };
 
@@ -57,6 +58,7 @@ export function ExpiryAlertsTab() {
     { key: 'severity', label: 'Severity', options: toOptions(['Critical', 'High', 'Medium']), accessor: (r) => r.severity },
     { key: 'kind', label: 'Item type', options: toOptions(['Document', 'Insurance', 'Valuation', 'Trade License', 'KYC review']), accessor: (r) => r.kind },
     { key: 'ack', label: 'Acknowledged', options: toOptions(['Yes', 'No']), accessor: (r) => (r.acknowledged ? 'Yes' : 'No') },
+    assignedRmAnyFilter(refs.rms.values(), (r) => (r.loanId ? [refs.loans.get(r.loanId)?.rmId] : [...refs.loans.values()].filter((l) => l.customerId === r.customerId).map((l) => l.rmId))),
   ];
 
   return (

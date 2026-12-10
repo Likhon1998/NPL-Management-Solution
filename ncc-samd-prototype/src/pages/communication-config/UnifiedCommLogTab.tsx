@@ -12,6 +12,7 @@ import { isLiveLoan } from '../../services/derived';
 import { renderCommPreviewForLoan, simulateAdhocCommunication } from '../../services/commConfigOps';
 import { formatDateTime } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 import { useToast } from '../../hooks/useToast';
 
 export function UnifiedCommLogTab() {
@@ -154,6 +155,7 @@ export function UnifiedCommLogTab() {
       options: toOptions(['Rule Test', 'Manual Dispatch', 'Scheduler (Simulated)', 'AI BOT Campaign (Simulated)']),
       accessor: (l) => l.source,
     },
+    assignedRmFilter(refs.rms.values(), (l) => (l.loanId ? refs.loans.get(l.loanId)?.rmId : undefined)),
   ];
 
   return (

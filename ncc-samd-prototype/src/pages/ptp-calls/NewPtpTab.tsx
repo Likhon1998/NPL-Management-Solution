@@ -45,7 +45,7 @@ export function NewPtpTab() {
     setError('');
     try {
       const p = createPtp({ loanId, rmId: rmId || undefined, promisedAmount: Number(amount), promisedDate: date, mode, confidence, sentiment, remarks });
-      toast.success('Promise recorded', `${formatBDT(p.promisedAmount)} expected ${formatDate(p.promisedDate)} – the loan balance is unchanged.`);
+      toast.success('Promise recorded', `${formatBDT(p.promisedAmount)} expected ${formatDate(p.promisedDate)}. Supervisor notified.`);
       setSaved(p);
     } catch (e) {
       setError((e as Error).message);
@@ -60,6 +60,9 @@ export function NewPtpTab() {
         <p className="mt-1 text-sm text-slate-600">{saved.id} · {refs.loanAccount(saved.loanId)} · {refs.loanCustomer(saved.loanId)}</p>
         <p className="text-sm text-slate-600">{formatBDT(saved.promisedAmount)} expected by {formatDate(saved.promisedDate)} via {saved.mode}</p>
         <p className="mt-2 text-xs text-slate-500">{NO_BALANCE_NOTE}</p>
+        <p className="mt-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          A <b>supervisor pop-up</b> was sent. Open / switch to a <b>Supervisor</b> login (e.g. Md. Anisur Rahman) to see the centered overlay — RMs do not see that pop-up.
+        </p>
         <div className="mt-4 flex justify-center gap-2">
           <button className="btn btn-secondary" onClick={reset}>Record another</button>
           <button className="btn btn-primary" onClick={() => nav('/ptp-calls?tab=list')}>View PTP list</button>

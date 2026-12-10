@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Banknote, Printer, Send } from 'lucide-react';
+import { Banknote, Printer, Send, Undo2 } from 'lucide-react';
 import type { Customer, Loan, Settlement } from '../../types';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { DetailDrawer } from '../../components/modals/DetailDrawer';
@@ -7,6 +7,8 @@ import { FormModal } from '../../components/modals/FormModal';
 import { Modal } from '../../components/modals/Modal';
 import { useAuth } from '../../hooks/useAuth';
 import { useToast } from '../../hooks/useToast';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { recordSettlementPayment, submitDraftSettlement } from '../../services/settlementOps';
 import { formatBDT, formatDate, todayISO } from '../../utils/format';
 import { useBank } from '../../theme/bankTheme';
@@ -29,6 +31,7 @@ export function SettlementSummaryContent({
 }) {
   const toast = useToast();
   const { can } = useAuth();
+  const stepBack = useStepBack();
   const canPropose = can('settlement', 'create') || can('settlement', 'edit');
   const finalAmt = s.finalSettlementAmount ?? s.settlementAmount;
   const remaining = Math.max(0, finalAmt - s.paidAmount);
@@ -66,6 +69,11 @@ export function SettlementSummaryContent({
           {(s.status === 'Approved' || s.status === 'Partially Paid') && onPayClick && (
             <button className="btn btn-primary px-2.5 py-1.5 text-xs" onClick={onPayClick}>
               <Banknote size={13} /> Record Simulated Payment
+            </button>
+          )}
+          {describeStepBack('settlement', s.id) && (canPropose || can('settlement', 'approve')) && (
+            <button className="btn btn-secondary px-2.5 py-1.5 text-xs" onClick={() => void stepBack('settlement', s.id, s.id)}>
+              <Undo2 size={13} /> Step back one stage
             </button>
           )}
           <button className="btn btn-secondary px-2.5 py-1.5 text-xs" onClick={onPrintClick}>

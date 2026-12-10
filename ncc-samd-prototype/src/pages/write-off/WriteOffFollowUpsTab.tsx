@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { CalendarClock, CheckCircle2, PhoneCall, Plus } from 'lucide-react';
+import { CalendarClock, CheckCircle2, PhoneCall, Plus, Undo2 } from 'lucide-react';
 import type { WriteOffFollowUp, WriteOffFollowUpMethod, WriteOffFollowUpStatus } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { SearchableSelect } from '../../components/common/SearchableSelect';
@@ -8,9 +8,12 @@ import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Section, useAct, useConfirm } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { addWriteOffFollowUp, updateWriteOffFollowUpStatus } from '../../services/writeOffOps';
 import { addDays, formatDate, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 const METHODS: WriteOffFollowUpMethod[] = ['Phone Call', 'Field Visit', 'Notice / Letter', 'Guarantor Contact', 'Legal Follow-up', 'Skip Tracing'];
 const STATUSES: WriteOffFollowUpStatus[] = ['Scheduled', 'Completed', 'No Response', 'Promise Obtained'];
@@ -22,6 +25,7 @@ export function WriteOffFollowUpsTab() {
   const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
 
   const [writeOffId, setWriteOffId] = useState(params.get('wo') || writeOffs[0]?.id || '');
   const [followUpDate, setFollowUpDate] = useState(todayISO());
@@ -97,6 +101,7 @@ export function WriteOffFollowUpsTab() {
   const filters: FilterDef<WriteOffFollowUp>[] = [
     { key: 'status', label: 'Status', options: toOptions(STATUSES), accessor: (f) => f.status },
     { key: 'method', label: 'Method', options: toOptions(METHODS), accessor: (f) => f.method },
+    assignedRmFilter(refs.rms.values(), (f) => refs.loans.get(f.loanId)?.rmId),
   ];
 
   return (
@@ -177,13 +182,20 @@ export function WriteOffFollowUpsTab() {
             exportName="write_off_followups"
             exportModule="Write-Off Management"
             defaultSort={{ key: 'followUpDate', dir: 'desc' }}
-            actions={(f) =>
-              f.status === 'Scheduled' ? (
-                <button className="btn btn-secondary btn-sm" onClick={() => markCompleted(f)}>
-                  Complete
-                </button>
-              ) : null
-            }
+            actions={(f) => (
+              <div className="flex items-center justify-end gap-1">
+                {f.status === 'Scheduled' && (
+                  <button className="btn btn-secondary btn-sm" onClick={() => markCompleted(f)}>
+                    Complete
+                  </button>
+                )}
+                {describeStepBack('followUp', f.id) && (
+                  <button className="btn btn-ghost btn-sm" title="Step back one stage" onClick={() => void stepBack('followUp', f.id, f.method)}>
+                    <Undo2 size={13} /> Step back
+                  </button>
+                )}
+              </div>
+            )}
           />
         </div>
       </div>

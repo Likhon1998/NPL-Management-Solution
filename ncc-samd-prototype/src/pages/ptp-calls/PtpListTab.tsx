@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Banknote, CalendarClock, CheckCircle2, Eye, MoreVertical, Pencil, Plus, RotateCcw, Trash2, Upload, XCircle } from 'lucide-react';
+import { Banknote, CalendarClock, CheckCircle2, Eye, MoreVertical, Pencil, Plus, RotateCcw, Trash2, Undo2, Upload, XCircle } from 'lucide-react';
 import type { Ptp } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { DetailDrawer, DetailGrid } from '../../components/modals/DetailDrawer';
@@ -9,6 +9,8 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeline';
 import { AttachmentGallery, AttachmentPicker, Banner, LoanCell, MiniTable, useAct, useConfirm, useRmData } from '../../components/rm/ui';
 import { useRefs } from '../../hooks/useData';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { useToast } from '../../hooks/useToast';
 import { deletePtp, uploadPtpVisitReport } from '../../services/rmOps';
 import { PAYMENT_MODES, PTP_CONFIDENCE, SENTIMENTS, isOpenPtp } from '../../services/rmEngine';
@@ -25,6 +27,7 @@ export function PtpListTab() {
   const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const nav = useNavigate();
   const [params] = useSearchParams();
   const today = todayISO();
@@ -99,6 +102,7 @@ export function PtpListTab() {
               { label: 'Record payment', icon: <Banknote size={14} />, hidden: p.status === 'Broken' || p.paidAmount >= p.promisedAmount, onClick: () => setPayModal(p) },
               { label: 'Mark as broken', icon: <XCircle size={14} />, hidden: !isOpenPtp(p), onClick: () => setStatusModal({ ptp: p, status: 'Broken' }) },
               { label: 'Set back to pending', icon: <RotateCcw size={14} />, hidden: p.status === 'Pending' || p.paidAmount > 0 || p.status === 'Rescheduled', onClick: () => setStatusModal({ ptp: p, status: 'Pending' }) },
+              { label: 'Step back one stage', icon: <Undo2 size={14} />, hidden: !describeStepBack('ptp', p.id), onClick: () => void stepBack('ptp', p.id, p.id) },
               { label: 'Reschedule', icon: <CalendarClock size={14} />, hidden: !isOpenPtp(p), onClick: () => setReschedModal(p) },
               { label: 'Edit', icon: <Pencil size={14} />, divider: true, onClick: () => setEditModal(p) },
               { label: 'Delete', icon: <Trash2 size={14} />, danger: true, hidden: p.paidAmount > 0, onClick: () => void remove(p) },

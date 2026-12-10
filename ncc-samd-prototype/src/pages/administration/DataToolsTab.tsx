@@ -77,7 +77,9 @@ export function DataToolsTab() {
       if (rep.totalFailures) toast.warning('Import complete – with warnings', `${imported} collections restored; ${rep.totalFailures} relationship issue(s) detected (see integrity report).`);
       else toast.success('Import complete', `${imported} collections restored${reseeded.length ? `, ${reseeded.length} re-seeded` : ''}; all relationships valid.`);
     } catch (e) {
-      toast.error('Import failed – nothing was changed', e instanceof Error ? e.message : 'The file could not be read.');
+      const message = e instanceof Error ? e.message : 'The file could not be read.';
+      createAuditLog({ module: 'System Administration', action: 'IMPORT_FAILED', entityType: 'Database', entityId: 'ALL', fieldChanged: 'record', oldValue: '', newValue: message, description: `Database import from ${file.name} failed: ${message}` });
+      toast.error('Import failed – nothing was changed', message);
     }
   };
 

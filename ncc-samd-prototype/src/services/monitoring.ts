@@ -15,6 +15,7 @@ import type { AuditLog, Branch, CallLog, Collateral, Customer, DpdSnapshot, Lega
 import { AGEING_BUCKETS, ageingBucket, CLASSIFICATIONS, CLASSIFICATION_COLORS } from '../utils/classification';
 import { addDays, addMonths, monthKey, monthLabel } from '../utils/format';
 import { loanSizeBand } from '../utils/loanSize';
+import { matchesSubProduct } from '../utils/subProduct';
 import { getProvisionRate, isLiveLoan } from './derived';
 import { buildPriorityContext, buildSnapIndex, calculateRecoveryPriority, snapshotAsOf, type PriorityContext, type PriorityResult, type SnapIndex } from './priority';
 
@@ -27,6 +28,8 @@ export interface PortfolioFilters {
   regionId: string;
   branchId: string;
   product: string;
+  /** CBS sub-product name. Empty means all sub-products. */
+  subProduct: string;
   /** Borrower segment (Corporate / SME / Retail / Cards). Comma-separated for multi-select, e.g. "Corporate,SME". */
   borrowerType: string;
   /** Loan size band (by sanctioned limit) – see utils/loanSize */
@@ -36,9 +39,9 @@ export interface PortfolioFilters {
   dpdBucket: string;
 }
 
-export const EMPTY_FILTERS: PortfolioFilters = { from: '', to: '', regionId: '', branchId: '', product: '', borrowerType: '', loanSize: '', classification: '', rmId: '', dpdBucket: '' };
+export const EMPTY_FILTERS: PortfolioFilters = { from: '', to: '', regionId: '', branchId: '', product: '', subProduct: '', borrowerType: '', loanSize: '', classification: '', rmId: '', dpdBucket: '' };
 
-export const hasLoanFilters = (f: PortfolioFilters) => !!(f.regionId || f.branchId || f.product || f.borrowerType || f.loanSize || f.classification || f.rmId || f.dpdBucket);
+export const hasLoanFilters = (f: PortfolioFilters) => !!(f.regionId || f.branchId || f.product || f.subProduct || f.borrowerType || f.loanSize || f.classification || f.rmId || f.dpdBucket);
 export const hasAnyFilter = (f: PortfolioFilters) => hasLoanFilters(f) || !!(f.from || f.to);
 
 /** True when filter is empty (All) or the borrower's segment is among the selected values. */
@@ -121,6 +124,7 @@ function matchesDims(c: Ctx, l: Loan, withRm = true): boolean {
   if (f.regionId && br?.regionId !== f.regionId) return false;
   if (f.branchId && l.branchId !== f.branchId) return false;
   if (f.product && l.product !== f.product) return false;
+  if (f.subProduct && !matchesSubProduct(l, f.subProduct)) return false;
   if (!matchesBorrowerFilter(f.borrowerType, cust?.borrowerType)) return false;
   if (f.loanSize && loanSizeBand(l.sanctionAmount) !== f.loanSize) return false;
   if (withRm && f.rmId && l.rmId !== f.rmId) return false;
@@ -261,7 +265,7 @@ export function computeDashboard(data: MonitoringData, f: PortfolioFilters, toda
   /* ---- targets ---- */
   const rmScope = (r: RecoveryManager) => (!f.regionId || r.regionId === f.regionId) && (!f.branchId || r.branchId === f.branchId) && (!f.rmId || r.id === f.rmId);
   const scopeRms = data.rms.filter((r) => r.status === 'Active' && rmScope(r));
-  const filteredByLoan = !!(f.product || f.borrowerType || f.loanSize || f.classification || f.dpdBucket);
+  const filteredByLoan = !!(f.product || f.subProduct || f.borrowerType || f.loanSize || f.classification || f.dpdBucket);
   const liveLoans = data.loans.filter(isLiveLoan);
   const scopeOut = (pred: (l: Loan) => boolean) => liveLoans.filter(pred).reduce((s, l) => s + l.outstanding, 0);
   const matchOut = (pred: (l: Loan) => boolean) => liveLoans.filter((l) => pred(l) && matchesDims(c, l) && (!f.classification || l.classification === f.classification) && (!f.dpdBucket || ageingBucket(l.dpd) === f.dpdBucket)).reduce((s, l) => s + l.outstanding, 0);

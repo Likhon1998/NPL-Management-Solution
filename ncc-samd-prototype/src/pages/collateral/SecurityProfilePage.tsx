@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Building2, Pencil, Plus, Printer, Send, ShieldAlert, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Building2, Pencil, Plus, Printer, Send, ShieldAlert, TrendingUp, Undo2 } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { StatCard } from '../../components/common/StatCard';
 import { StatusBadge } from '../../components/common/StatusBadge';

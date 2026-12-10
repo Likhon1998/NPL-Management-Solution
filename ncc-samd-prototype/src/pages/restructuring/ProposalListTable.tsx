@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Eye, FileText, Pencil, Plus, RefreshCcw, Send } from 'lucide-react';
+import { Eye, FileText, Pencil, Plus, RefreshCcw, Send, Undo2 } from 'lucide-react';
 import type { ProposalType, Restructuring } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -8,10 +8,13 @@ import { KV, useAct } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { useAuth } from '../../hooks/useAuth';
 import { useConfirm } from '../../hooks/useConfirm';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { PROPOSAL_STATUSES } from '../../services/restructuringEngine';
 import { reopenProposal, submitProposal } from '../../services/restructuringOps';
 import { formatBDT, formatDate } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 import { ProposalForm } from './ProposalForm';
 
 interface ProposalListTableProps {
@@ -173,6 +176,7 @@ export function ProposalListTable({
 
   const filters: FilterDef<Restructuring>[] = [
     { key: 'status', label: 'Status', options: toOptions(PROPOSAL_STATUSES), accessor: (r) => r.status },
+    assignedRmFilter(refs.rms.values(), (r) => loanMap.get(r.loanId)?.rmId),
   ];
 
   return (

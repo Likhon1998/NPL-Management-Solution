@@ -17,7 +17,9 @@ import { DEFAULT_WEIGHTS, EMPTY_SCOPE, WEIGHT_LABELS, isLiveLoan, type Allocatio
 import { AGEING_BUCKETS, ageingBucket } from '../../utils/classification';
 import { formatBDT, formatBDTCompact, formatDateTime } from '../../utils/format';
 import { lookupOptions, toOptions } from '../../utils/options';
+import { resolveSubProduct, subProductFilterOptions } from '../../utils/subProduct';
 import { cn } from '../../utils/cn';
+import { RmDetailsCell, rmDetailsText } from '../../components/loan/RmDetails';
 
 type View = 'assigned' | 'auto' | 'history';
 const BORROWER_TYPES = ['Corporate', 'SME', 'Retail', 'Cards'];
@@ -66,12 +68,13 @@ function AssignedView() {
   const columns: Column<Loan>[] = [
     { key: 'loan', header: 'Loan / borrower', width: '16%', accessor: (l) => refs.loanLabel(l.id), render: (l) => <LoanCell loanId={l.id} /> },
     { key: 'product', header: 'Product', width: '11%', render: (l) => <span className="line-clamp-2 text-[11px]">{l.product}</span> },
+    { key: 'subProduct', header: 'Sub-product', width: '12%', accessor: (l) => resolveSubProduct(l), render: (l) => <span className="line-clamp-2 text-[11px]">{resolveSubProduct(l)}</span> },
     { key: 'type', header: 'Type', width: '8%', accessor: (l) => refs.customers.get(l.customerId)?.borrowerType },
     { key: 'branch', header: 'Branch', width: '11%', accessor: (l) => refs.branchName(l.branchId), render: (l) => <span className="line-clamp-2 text-[11px]">{refs.branchName(l.branchId)}</span> },
     { key: 'dpd', header: 'DPD', width: '6%', align: 'right', accessor: (l) => l.dpd },
     { key: 'class', header: 'Class', width: '10%', accessor: (l) => l.classification, render: (l) => <StatusBadge status={l.classification} /> },
     { key: 'overdue', header: 'Overdue', width: '11%', align: 'right', accessor: (l) => l.overdue, render: (l) => formatBDT(l.overdue) },
-    { key: 'rm', header: 'Assigned RM', width: '14%', accessor: (l) => refs.rmName(l.rmId), render: (l) => { const rm = refs.rms.get(l.rmId); return <span className={cn('line-clamp-2 text-[11px]', rm?.status !== 'Active' && 'text-red-600')}>{refs.rmName(l.rmId) || 'Unassigned'}{rm && rm.status !== 'Active' && ' (inactive)'}</span>; } },
+    { key: 'rm', header: 'Assigned RM', width: '16%', accessor: (l) => rmDetailsText(l.rmId ? refs.rms.get(l.rmId) : undefined, l.rmId), render: (l) => <RmDetailsCell rmId={l.rmId} /> },
     { key: 'last', header: 'Last allocation', width: '13%', accessor: (l) => lastAlloc.get(l.id)?.createdAt ?? '', render: (l) => (lastAlloc.get(l.id) ? <span className="text-[11px] text-slate-500">{formatDateTime(lastAlloc.get(l.id)!.createdAt)}</span> : <span className="text-slate-400">—</span>) },
   ];
   const filters: FilterDef<Loan>[] = [
@@ -79,6 +82,7 @@ function AssignedView() {
     { key: 'bucket', label: 'DPD bucket', options: AGEING_BUCKETS.map((b) => ({ value: b, label: `${b} days` })), accessor: (l) => ageingBucket(l.dpd) },
     { key: 'region', label: 'Region', options: [...refs.regions.values()].map((r) => ({ value: r.id, label: r.name })), accessor: (l) => refs.branches.get(l.branchId)?.regionId },
     { key: 'product', label: 'Product', options: lookupOptions('Loan Product'), accessor: (l) => l.product },
+    { key: 'subProduct', label: 'Sub-product', options: subProductFilterOptions(loans), accessor: (l) => resolveSubProduct(l) },
     { key: 'type', label: 'Borrower type', options: toOptions(BORROWER_TYPES), accessor: (l) => refs.customers.get(l.customerId)?.borrowerType },
   ];
   const fields: FieldDef[] = [
@@ -95,7 +99,7 @@ function AssignedView() {
         initialFilters={initialRm ? { rm: initialRm } : undefined}
         exportName="assigned_accounts"
         searchPlaceholder="Search account, borrower, RM…"
-        searchText={(l) => `${refs.loanLabel(l.id)} ${refs.rmName(l.rmId)}`}
+        searchText={(l) => `${refs.loanLabel(l.id)} ${rmDetailsText(l.rmId ? refs.rms.get(l.rmId) : undefined, l.rmId)}`}
         defaultSort={{ key: 'dpd', dir: 'desc' }}
         onRowClick={(l) => setTarget(l)}
         actionsWidth="3.5rem"
@@ -444,7 +448,8 @@ function AutoView() {
           <div className="grid gap-3 sm:grid-cols-2">
             <ScopeSelect label="Region" value={scope.regionId} onChange={(v) => setScopeVal({ regionId: v, branchId: '' })} options={[...refs.regions.values()].map((r) => ({ value: r.id, label: r.name }))} />
             <ScopeSelect label="Branch" value={scope.branchId} onChange={(v) => setScopeVal({ branchId: v })} options={branches.map((b) => ({ value: b.id, label: b.name }))} />
-            <ScopeSelect label="Product" value={scope.product} onChange={(v) => setScopeVal({ product: v })} options={lookupOptions('Loan Product')} />
+            <ScopeSelect label="Product" value={scope.product} onChange={(v) => setScopeVal({ product: v, subProduct: '' })} options={lookupOptions('Loan Product')} />
+            <ScopeSelect label="Sub-product" value={scope.subProduct} onChange={(v) => setScopeVal({ subProduct: v })} options={subProductFilterOptions(data.loans, scope.product || undefined)} />
             <ScopeSelect label="Borrower type" value={scope.borrowerType} onChange={(v) => setScopeVal({ borrowerType: v })} options={toOptions(BORROWER_TYPES)} />
             <ScopeSelect label="DPD bucket" value={scope.dpdBucket} onChange={(v) => setScopeVal({ dpdBucket: v })} options={AGEING_BUCKETS.map((b) => ({ value: b, label: `${b} days` }))} />
             <ScopeSelect label="Currently with RM" value={scope.fromRmId} onChange={(v) => setScopeVal({ fromRmId: v })} options={data.rms.map((r) => ({ value: r.id, label: r.name }))} />

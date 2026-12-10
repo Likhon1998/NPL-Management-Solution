@@ -18,7 +18,7 @@ import { useBank } from '../../theme/bankTheme';
 const DESIGNATIONS = ['Senior Recovery Manager', 'Recovery Manager', 'Assistant Recovery Manager'];
 
 const fields: FieldDef[] = [
-  { name: 'employeeId', label: 'Account ID (EID)', type: 'text', required: true, placeholder: 'NCC-2100', hint: 'Shown as EID: <id no>' },
+  { name: 'employeeId', label: 'Account ID (EID)', type: 'text', required: true, placeholder: '2100', hint: 'Enter the ID number only. Shown as EID: <id no>.' },
   { name: 'name', label: 'Full name', type: 'text', required: true },
   { name: 'designation', label: 'Designation', type: 'select', required: true, options: toOptions(DESIGNATIONS) },
   { name: 'status', label: 'Status', type: 'select', required: true, options: toOptions(['Active', 'Inactive']), format: 'status' },
@@ -48,7 +48,7 @@ const fields: FieldDef[] = [
 
 export function RmDirectoryTab() {
   const bank = useBank();
-  const formFields = fields.map((f) => (f.name === 'employeeId' && bank.id === 'nrb' ? { ...f, placeholder: 'NRB-2100' } : f));
+  const formFields = fields;
   const refs = useRefs();
   const loans = useCollection('loans');
   const data = useRmData();

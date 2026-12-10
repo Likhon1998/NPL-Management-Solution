@@ -11,8 +11,9 @@
  *  - Targets = sum of the Recovery Managers' monthly targets in scope × months in the period. They are not shown when product,
  *    segment, loan size, classification or DPD filters are active (the target is not defined at that level).
  *  - "CL" = Classified Loan (Sub-Standard, Doubtful, Bad/Loss). "Existing CL" = already classified at the opening date;
- *    "Global CL" = bank-wide consolidated by borrower. "CL Reporting" is a simulated statement, NOT the regulatory return format.
- *  - Export: CSV (opens in Excel), JSON, and PDF through the browser's print dialog. Native .xlsx files are not generated.
+ *    "Global CL" = bank-wide consolidated by borrower. "CL Reporting" uses the bank SAM statement format (not the BB statutory return).
+ *  - Bank templates: Report Center runs against bank_report_templates (SAM-RPT-xxx). Export/print use the bank letterhead layout.
+ *  - Export: bank-format CSV (Excel-compatible), JSON, and Print/PDF via the bank paper settings. Native .xlsx is not generated.
  */
 import type { LoanClassification, Loan, Customer, Recovery } from '../types';
 import { getAll } from './storage';
@@ -22,6 +23,7 @@ import { AGEING_BUCKETS, ageingBucket, CLASSIFICATIONS } from '../utils/classifi
 import { addDays, addMonths, daysBetween, formatBDT, formatDate, monthKey, monthLabel, todayISO } from '../utils/format';
 import { loanSizeBand } from '../utils/loanSize';
 import { formatBorrowerFilterLabel, matchesBorrowerFilter, stockAsOf, type MonitoringData, type PortfolioFilters } from './monitoring';
+import { matchesSubProduct, resolveSubProduct } from '../utils/subProduct';
 
 /* ------------------------------------------------------------------ */
 /* Catalog                                                             */
@@ -50,7 +52,7 @@ export const REPORT_CATALOG: ReportDef[] = [
   { type: 'Classified Loan List', group: 'Classified loans', description: 'All Sub-Standard / Doubtful / Bad-Loss loans as of the end date with provision required.', dateMode: 'asof' },
   { type: 'Existing CL List', group: 'Classified loans', description: 'Loans already classified at the opening date and where they stand now.', dateMode: 'asof' },
   { type: 'Global CL List', group: 'Classified loans', description: 'Classified borrowers consolidated across every branch and facility (bank-wide exposure).', dateMode: 'none' },
-  { type: 'CL Reporting', group: 'Classified loans', description: 'Classification statement: opening vs closing by category with provision required (simulated format).', dateMode: 'asof' },
+  { type: 'CL Reporting', group: 'Classified loans', description: 'Classification statement: opening vs closing by category with provision required (bank SAM format).', dateMode: 'asof' },
   { type: 'Probable Write-Off Loan', group: 'Classified loans', description: 'Bad/Loss loans that meet the write-off DPD rule with provision, security and legal status.', dateMode: 'none' },
   { type: 'Director\'s Loan List', group: 'Portfolio', description: 'Facilities of borrowers linked to a bank director / related party.', dateMode: 'none' },
   { type: 'Rescheduled Account List', group: 'Portfolio', description: 'Rescheduled and restructured accounts with their new terms.', dateMode: 'none' },
@@ -175,6 +177,7 @@ function makeCtx(p: ReportParams, today: string): Ctx {
     if (p.regionId && regionOfBranch(l.branchId) !== p.regionId) return false;
     if (p.branchId && l.branchId !== p.branchId) return false;
     if (p.product && l.product !== p.product) return false;
+    if (p.subProduct && !matchesSubProduct(l, p.subProduct)) return false;
     if (!matchesBorrowerFilter(p.borrowerType ?? '', cu?.borrowerType)) return false;
     if (p.loanSize && loanSizeBand(l.sanctionAmount) !== p.loanSize) return false;
     if (p.rmId && l.rmId !== p.rmId) return false;
@@ -185,6 +188,7 @@ function makeCtx(p: ReportParams, today: string): Ctx {
   if (p.regionId) bits.push(`Region: ${regions.get(p.regionId)?.name ?? p.regionId}`);
   if (p.branchId) bits.push(`Branch: ${branchMap.get(p.branchId)?.name ?? p.branchId}`);
   if (p.product) bits.push(`Product: ${p.product}`);
+  if (p.subProduct) bits.push(`Sub-product: ${p.subProduct}`);
   if (p.borrowerType) bits.push(`Segment: ${formatBorrowerFilterLabel(p.borrowerType)}`);
   if (p.loanSize) bits.push(`Loan size: ${p.loanSize}`);
   if (p.classification) bits.push(`Class: ${p.classification}`);
@@ -209,7 +213,7 @@ function makeCtx(p: ReportParams, today: string): Ctx {
     inScope,
     inDims,
     inWindow: (d) => !!d && d.slice(0, 10) >= from && d.slice(0, 10) <= to,
-    loanFilterActive: !!(p.product || p.borrowerType || p.loanSize || p.classification || p.dpdBucket),
+    loanFilterActive: !!(p.product || p.subProduct || p.borrowerType || p.loanSize || p.classification || p.dpdBucket),
     seg: (l) => customers.get(l.customerId)?.borrowerType ?? '—',
     subtitle: bits.length ? bits.join(' · ') : 'All loans',
   };
@@ -586,7 +590,7 @@ function asOfDate(c: Ctx) {
   return c.p.to && c.p.to < c.today ? c.p.to : c.today;
 }
 function dimsOnly(c: Ctx): PortfolioFilters {
-  return { from: '', to: '', regionId: c.p.regionId ?? '', branchId: c.p.branchId ?? '', product: c.p.product ?? '', borrowerType: c.p.borrowerType ?? '', loanSize: c.p.loanSize ?? '', classification: '', rmId: c.p.rmId ?? '', dpdBucket: '' };
+  return { from: '', to: '', regionId: c.p.regionId ?? '', branchId: c.p.branchId ?? '', product: c.p.product ?? '', subProduct: c.p.subProduct ?? '', borrowerType: c.p.borrowerType ?? '', loanSize: c.p.loanSize ?? '', classification: '', rmId: c.p.rmId ?? '', dpdBucket: '' };
 }
 
 function securityOf(loanId: string) {
@@ -681,9 +685,9 @@ function clReporting(c: Ctx): ReportResult {
   const totals: ReportRow = { id: 'TOTAL', classification: 'Total', openAcc: sum(rows, (r) => Number(r.openAcc)), openOut: sum(rows, (r) => Number(r.openOut)), closeAcc: sum(rows, (r) => Number(r.closeAcc)), closeOut: sum(rows, (r) => Number(r.closeOut)), change: sum(rows, (r) => Number(r.change)), overdue: sum(rows, (r) => Number(r.overdue)), share: 100, rate: 0, provision: sum(rows, (r) => Number(r.provision)) };
   const nplOut = sum(rows.filter((r) => isNpl(r.classification as LoanClassification)), (r) => Number(r.closeOut));
   return {
-    title: 'CL Reporting (simulated statement)',
+    title: 'CL Reporting (bank SAM format)',
     subtitle: `Opening ${formatDate(openAsOf)} → Closing ${formatDate(closeAsOf)} · ${c.subtitle}`,
-    notes: ['SIMULATED statement for simulation – it is NOT the Bangladesh Bank regulatory return format. Opening/closing figures come from DPD history snapshots; provision = closing outstanding × the Global Parameter rate for the category.'],
+    notes: ['Bank SAM Division statement format (template SAM-RPT-012) – not the Bangladesh Bank statutory return. Opening/closing figures come from DPD history snapshots; provision = closing outstanding × the Global Parameter rate for the category.'],
     summary: [{ label: 'Classified (SS+DF+BL) outstanding', value: formatBDT(nplOut) }, { label: 'NPL ratio', value: `${pct(nplOut, totalClose)}%` }, { label: 'Total provision required', value: formatBDT(Number(totals.provision)) }],
     columns: [col('classification', 'Classification'), col('openAcc', 'Opening accounts', true), col('openOut', 'Opening outstanding (BDT)', true), col('closeAcc', 'Closing accounts', true), col('closeOut', 'Closing outstanding (BDT)', true), col('change', 'Change (BDT)', true), col('overdue', 'Overdue (BDT)', true), col('share', 'Share of portfolio (%)', true), col('rate', 'Provision rate (%)', true), col('provision', 'Provision required (BDT)', true)],
     rows: [...rows, totals],
@@ -838,8 +842,8 @@ function loanPortfolio(c: Ctx): ReportResult {
   return {
     title: 'Loan Portfolio Report',
     subtitle: c.subtitle,
-    columns: [col('account', 'Account no.'), col('borrower', 'Borrower'), col('branch', 'Branch'), col('product', 'Product'), col('segment', 'Segment'), col('size', 'Loan size'), col('outstanding', 'Outstanding (BDT)', true), col('overdue', 'Overdue (BDT)', true), col('dpd', 'DPD', true), col('classification', 'Classification'), col('status', 'Status')],
-    rows: c.loans.filter((l) => c.inScope(l)).map((l) => ({ id: l.id, account: l.accountNo, borrower: c.customers.get(l.customerId)?.name ?? '', branch: c.branchName(l.branchId), product: l.product, segment: c.seg(l), size: loanSizeBand(l.sanctionAmount), outstanding: l.outstanding, overdue: l.overdue, dpd: l.dpd, classification: l.classification, status: l.status })),
+    columns: [col('account', 'Account no.'), col('borrower', 'Borrower'), col('branch', 'Branch'), col('product', 'Product'), col('subProduct', 'Sub-product'), col('segment', 'Segment'), col('size', 'Loan size'), col('outstanding', 'Outstanding (BDT)', true), col('overdue', 'Overdue (BDT)', true), col('dpd', 'DPD', true), col('classification', 'Classification'), col('status', 'Status')],
+    rows: c.loans.filter((l) => c.inScope(l)).map((l) => ({ id: l.id, account: l.accountNo, borrower: c.customers.get(l.customerId)?.name ?? '', branch: c.branchName(l.branchId), product: l.product, subProduct: resolveSubProduct(l), segment: c.seg(l), size: loanSizeBand(l.sanctionAmount), outstanding: l.outstanding, overdue: l.overdue, dpd: l.dpd, classification: l.classification, status: l.status })),
   };
 }
 

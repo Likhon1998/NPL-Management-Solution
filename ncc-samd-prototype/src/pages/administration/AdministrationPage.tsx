@@ -1,4 +1,4 @@
-import { Activity, Building2, Database, GitBranch, MapPinned, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
+import { Activity, Building2, Database, GitBranch, Layers, MapPinned, ShieldCheck, SlidersHorizontal, Users } from 'lucide-react';
 import { ModulePage } from '../../components/common/PageHeader';
 import { TabbedPanels } from '../../components/common/Tabs';
 import { useCollection } from '../../hooks/useData';

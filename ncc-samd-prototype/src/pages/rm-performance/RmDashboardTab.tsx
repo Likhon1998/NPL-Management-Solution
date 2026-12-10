@@ -10,6 +10,8 @@ import type { RecoveryManager } from '../../types';
 import { formatBDT, formatBDTCompact, formatDate, formatEID, formatNumber, formatPercent, todayISO } from '../../utils/format';
 import { useRefs } from '../../hooks/useData';
 import { RmProfileDrawer } from './RmProfile';
+import { SupervisorLiveAlerts } from '../../components/rm/SupervisorLiveAlerts';
+import { DayWisePtpReminder } from '../../components/rm/DayWisePtpReminder';
 import { useNavigate } from 'react-router-dom';
 
 type Row = RmMetrics & { rm: RecoveryManager; id: string };
@@ -51,6 +53,8 @@ export function RmDashboardTab() {
 
   return (
     <div>
+      <DayWisePtpReminder />
+      <SupervisorLiveAlerts />
       <RmFilterBar value={f} onChange={setF} windowLabel={`${formatDate(dash.window.from)} – ${formatDate(dash.window.to)} · ${dash.rms.length} RM(s)`} />
       <KpiGrid>
         <StatCard label="Assigned loan portfolio" value={formatNumber(t.assignedLoans)} hint={`${t.nplAccounts} NPL accounts`} icon={Layers} onClick={() => nav('/loan-monitoring?tab=accounts')} />

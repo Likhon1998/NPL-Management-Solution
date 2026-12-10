@@ -12,6 +12,7 @@ import { removeAttachment, uploadPtpVisitReport } from '../../services/rmOps';
 import { formatDateTime } from '../../utils/format';
 import { formatSize, isPdfFile, type AttachmentDraft } from '../../utils/files';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 function isVisitReportPdf(a: Attachment): boolean {
   return a.ownerType === 'ptp' && isPdfFile({ fileName: a.fileName, mimeType: a.mimeType });
@@ -115,6 +116,10 @@ export function VisitReportsTab() {
       options: toOptions(['Pending', 'Rescheduled', 'Kept', 'Partially Kept', 'Broken']),
       accessor: (a) => ptpById.get(a.ownerId)?.status,
     },
+    assignedRmFilter(refs.rms.values(), (a) => {
+      const loanId = ptpById.get(a.ownerId)?.loanId;
+      return loanId ? refs.loans.get(loanId)?.rmId : undefined;
+    }),
   ];
 
   const upload = async () => {

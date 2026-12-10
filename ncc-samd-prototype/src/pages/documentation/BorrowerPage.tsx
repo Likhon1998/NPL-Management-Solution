@@ -19,7 +19,14 @@ import { buildTimeline, CLASS_RANK, expiryState, groupExposure } from '../../ser
 import { addGuarantor, logCommunication, releaseGuarantor, updateBorrowerProfile, verifyKyc } from '../../services/infoOps';
 import { isLiveLoan } from '../../services/derived';
 import { addDays, formatBDT, formatBDTCompact, formatDate, formatDateTime, todayISO } from '../../utils/format';
+import { inMonth, MonthFilter, monthTitle, monthsFrom } from '../../components/common/MonthFilter';
+import { OverdueMonthMark, OverdueMonthStrip } from '../../components/common/OverdueMonthStrip';
+import { mergeOverdueMonths, overdueMonthMap, overdueMonthRowClass } from '../../utils/overdueMonths';
+import { monthKey } from '../../utils/format';
+import { resolveSubProduct } from '../../utils/subProduct';
 import { toOptions } from '../../utils/options';
+import { CustomerLoanSummary } from './CustomerLoanSummary';
+import { RmDetailsCell } from '../../components/loan/RmDetails';
 
 type Edit = 'personal' | 'business' | 'kyc' | 'verify' | 'guarantor' | 'comm' | null;
 const KYC = ['Verified', 'Pending Review', 'Expired', 'Incomplete'];
@@ -43,9 +50,11 @@ export function BorrowerPage() {
   const commLogs = useCollection('comm_logs');
   const reminders = useCollection('reminders');
   const documents = useCollection('documents');
+  const dpdHistory = useCollection('dpd_history');
   const restructurings = useCollection('restructurings');
   const timelineData = useTimelineData();
   const [edit, setEdit] = useState<Edit>(null);
+  const [recoveryMonth, setRecoveryMonth] = useState('');
   const today = todayISO();
   const allowed = useCanAccessCustomer(customerId);
 
@@ -67,6 +76,10 @@ export function BorrowerPage() {
   const myCollaterals = collaterals.filter((c) => loanIds.has(c.loanId));
   const myGuarantors = guarantors.filter((g) => g.customerId === customerId);
   const myRecoveries = recoveries.filter((r) => loanIds.has(r.loanId)).sort((a, b) => (a.date < b.date ? 1 : -1));
+  const overdueByLoan = new Map(myLoans.map((loan) => [loan.id, overdueMonthMap(loan, dpdHistory.filter((snapshot) => snapshot.loanId === loan.id))]));
+  const overdueMonths = mergeOverdueMonths([...overdueByLoan.values()]);
+  const recoveryState = (loanId: string, date: string) => overdueByLoan.get(loanId)?.get(monthKey(date));
+  const overdueSince = myLoans.filter((loan) => loan.dpd > 0 && loan.oldestUnpaidDueDate).map((loan) => loan.oldestUnpaidDueDate as string).sort()[0];
   const myPtps = ptps.filter((p) => loanIds.has(p.loanId)).sort((a, b) => (a.promisedDate < b.promisedDate ? 1 : -1));
   const myVisits = visits.filter((v) => loanIds.has(v.loanId)).sort((a, b) => (a.visitDate < b.visitDate ? 1 : -1));
   const myCalls = calls.filter((c) => loanIds.has(c.loanId)).sort((a, b) => (a.callDate < b.callDate ? 1 : -1));
@@ -81,6 +94,8 @@ export function BorrowerPage() {
   const worst = live.reduce((w, l) => (CLASS_RANK[l.classification] > CLASS_RANK[w] ? l.classification : w), 'Standard' as Customer extends never ? never : (typeof live)[number]['classification']);
   const fsv = myCollaterals.filter((c) => c.status !== 'Released' && c.status !== 'Sold').reduce((s, c) => s + c.forcedSaleValue, 0);
   const recovered = myRecoveries.reduce((s, r) => s + r.amount, 0);
+  const recoveredByLoan = new Map<string, number>();
+  myRecoveries.forEach((r) => recoveredByLoan.set(r.loanId, (recoveredByLoan.get(r.loanId) ?? 0) + r.amount));
   const group = customer.groupId ? groupExposure(customers, loans).get(customer.groupId) : undefined;
   const loanLabel = (id: string) => refs.loans.get(id)?.accountNo ?? id;
   const close = () => setEdit(null);
@@ -232,7 +247,7 @@ export function BorrowerPage() {
         <Section title="Linked loan accounts" subtitle={`${live.length} live of ${myLoans.length}`}>
           <MiniTable rows={myLoans} empty="No loan accounts." cols={[
             { header: 'Account', cell: (l) => <Link className="font-medium text-navy-700 hover:underline" to={`/loan-monitoring/loans/${l.id}`}>{l.accountNo}</Link> },
-            { header: 'Product', cell: (l) => l.product },
+            { header: 'Product', cell: (l) => `${l.product} · ${resolveSubProduct(l)}` },
             { header: 'Outstanding', cell: (l) => formatBDTCompact(l.outstanding), right: true },
             { header: 'DPD', cell: (l) => l.dpd, right: true },
             { header: 'Class', cell: (l) => <StatusBadge status={l.classification} /> },
@@ -255,13 +270,25 @@ export function BorrowerPage() {
             { header: 'Outstanding', cell: (l) => formatBDTCompact(l.outstanding), right: true },
             { header: 'Overdue', cell: (l) => formatBDTCompact(l.overdue), right: true },
             { header: 'DPD', cell: (l) => l.dpd, right: true },
-            { header: 'RM', cell: (l) => refs.rmName(l.rmId) },
+            { header: 'RM', cell: (l) => <RmDetailsCell rmId={l.rmId} /> },
             { header: 'Class', cell: (l) => <StatusBadge status={l.classification} /> },
           ]} />
         </Section>
-        <Section title="Recovery actions" subtitle={`${myRecoveries.length} payments · ${formatBDT(recovered)} recovered`}>
-          <MiniTable rows={top(myRecoveries)} empty="No payment recorded." cols={[
-            { header: 'Date', cell: (r) => formatDate(r.date) },
+        <Section
+          title="Recovery actions"
+          subtitle={`${myRecoveries.length} payments · ${formatBDT(recovered)} recovered`}
+          action={<MonthFilter value={recoveryMonth} months={monthsFrom(myRecoveries.map((r) => r.date))} onChange={setRecoveryMonth} overdueMonths={overdueMonths} />}
+        >
+          <div className="mb-3">
+            <OverdueMonthStrip months={overdueMonths} selected={recoveryMonth} onSelect={setRecoveryMonth} since={overdueSince} title="Collection months" />
+          </div>
+          {recoveryMonth && (
+            <p className="mb-2 text-xs text-slate-500">
+              {myRecoveries.filter((r) => inMonth(r.date, recoveryMonth)).length} payment(s) in {monthTitle(recoveryMonth)} · {formatBDT(myRecoveries.filter((r) => inMonth(r.date, recoveryMonth)).reduce((s, r) => s + r.amount, 0))}
+            </p>
+          )}
+          <MiniTable rows={recoveryMonth ? myRecoveries.filter((r) => inMonth(r.date, recoveryMonth)) : top(myRecoveries)} empty={recoveryMonth ? `No payments in ${monthTitle(recoveryMonth)}.` : 'No payment recorded.'} rowClassName={(r) => overdueMonthRowClass(recoveryState(r.loanId, r.date))} cols={[
+            { header: 'Date', cell: (r) => <OverdueMonthMark state={recoveryState(r.loanId, r.date)} dateLabel={formatDate(r.date)} /> },
             { header: 'Loan', cell: (r) => loanLabel(r.loanId) },
             { header: 'Source', cell: (r) => r.source ?? 'Collection' },
             { header: 'Mode', cell: (r) => r.mode },
@@ -373,6 +400,7 @@ export function BorrowerPage() {
         <StatCard label="Worst classification" value={worst} hint={`KYC ${customer.kycStatus ?? '—'}`} icon={BadgeCheck} accent={worst === 'Standard' ? 'emerald' : 'amber'} />
         <StatCard label="Recovered to date" value={formatBDTCompact(recovered)} hint={`Security FSV ${formatBDTCompact(fsv)}`} icon={Building2} accent="emerald" />
       </KpiGrid>
+      <CustomerLoanSummary loans={myLoans} recoveredByLoan={recoveredByLoan} />
       <TabbedPanels
         tabs={tabs}
         panels={{

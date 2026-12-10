@@ -10,6 +10,7 @@ import { getParamNumber } from '../../services/derived';
 import { addBbValuationRecord } from '../../services/collateralOps';
 import { addMonths, formatBDT, formatDate, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
 
 const VALUATION_KINDS: CollateralValuation['valuationKind'][] = [
   'BB Periodic Valuation',
@@ -132,6 +133,7 @@ export function AddBbValuationTab() {
 
   const filters: FilterDef<CollateralValuation>[] = [
     { key: 'kind', label: 'Valuation Type', options: toOptions(VALUATION_KINDS), accessor: (v) => v.valuationKind },
+    assignedRmFilter(refs.rms.values(), (v) => refs.loans.get(v.loanId)?.rmId),
   ];
 
   return (

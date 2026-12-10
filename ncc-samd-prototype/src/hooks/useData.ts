@@ -10,17 +10,14 @@ import {
   filterRms,
   resolveDataScope,
 } from '../services/dataScope';
-import { getAll, getVersion, SESSION_KEY, subscribe } from '../services/storage';
+import { getAll, getVersion, subscribe } from '../services/storage';
+import { readTabSessionRaw } from '../services/session';
 
 function subscribeSession(cb: () => void) {
   window.addEventListener('ncc-session-change', cb);
-  window.addEventListener('storage', cb);
-  return () => {
-    window.removeEventListener('ncc-session-change', cb);
-    window.removeEventListener('storage', cb);
-  };
+  return () => window.removeEventListener('ncc-session-change', cb);
 }
-const sessionSnap = () => localStorage.getItem(SESSION_KEY);
+const sessionSnap = () => readTabSessionRaw();
 
 /** Apply persona isolation to collections that carry portfolio data. */
 function scopeCollection<K extends CollectionName>(name: K, rows: CollectionMap[K][]): CollectionMap[K][] {
@@ -55,6 +52,7 @@ function scopeCollection<K extends CollectionName>(name: K, rows: CollectionMap[
     case 'legal_referrals':
     case 'settlements':
     case 'restructurings':
+    case 'rescheduled_loan_inputs':
     case 'write_offs':
     case 'early_warnings':
       return filterByLoanId(rows as { loanId?: string }[], scope) as CollectionMap[K][];

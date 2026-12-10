@@ -9,6 +9,7 @@ export function loanListLink(f: PortfolioFilters, view = 'all'): string {
   if (f.regionId) p.set('region', f.regionId);
   if (f.branchId) p.set('branch', f.branchId);
   if (f.product) p.set('product', f.product);
+  if (f.subProduct) p.set('sub', f.subProduct);
   if (f.borrowerType) p.set('btype', f.borrowerType);
   if (f.loanSize) p.set('lsize', f.loanSize);
   if (f.classification) p.set('class', f.classification);

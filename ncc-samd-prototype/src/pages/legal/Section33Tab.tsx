@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, CheckSquare, ClipboardList, MoreHorizontal, Pencil, Plus, Square, Stamp } from 'lucide-react';
+import { Check, CheckSquare, ClipboardList, MoreHorizontal, Pencil, Plus, Square, Stamp, Undo2 } from 'lucide-react';
 import type { Section33Kind, Section33Record } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { DetailDrawer, DetailGrid } from '../../components/modals/DetailDrawer';
@@ -14,9 +14,13 @@ import { Banner, KpiGrid, Meter, useAct } from '../../components/rm/ui';
 import { useLegalData } from '../../hooks/useModuleData';
 import { section33Progress, stagesOf, type Section33Progress } from '../../services/legalEngine';
 import { addSection33Doc, createSection33, setSection33Doc, updateSection33 } from '../../services/legalOps';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { formatBDT, formatDate, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
 import { cn } from '../../utils/cn';
+import { assignedRmFilter } from '../../utils/rmFilter';
+import { useRefs } from '../../hooks/useData';
 
 type Row = Section33Progress & { id: string };
 
@@ -28,8 +32,10 @@ const TITLE: Record<Section33Kind, { name: string; refLabel: string; blurb: stri
 /** Certificate 33(5) / Ownership 33(7) dashboard (the two differ only by kind). */
 export function Section33Manager({ kind, caseId }: { kind: Section33Kind; caseId?: string }) {
   const d = useLegalData();
+  const refs = useRefs();
   const nav = useNavigate();
   const act = useAct();
+  const stepBack = useStepBack();
   const today = todayISO();
   const [updating, setUpdating] = useState<Section33Record | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -60,10 +66,11 @@ export function Section33Manager({ kind, caseId }: { kind: Section33Kind; caseId
   const filters: FilterDef<Row>[] = [
     { key: 'stage', label: 'Stage', options: toOptions(stages), accessor: (r) => r.r.stage },
     { key: 'state', label: 'State', options: toOptions(['In progress', 'Complete']), accessor: (r) => (r.complete ? 'Complete' : 'In progress') },
+    assignedRmFilter(refs.rms.values(), (r) => loanOf(r.r.loanId)?.rmId),
   ];
 
   const updateFields: FieldDef[] = [
-    { name: 'stage', label: 'Stage', type: 'select', required: true, options: toOptions(stages), span: 2, hint: 'Stages move forward only. The final stage needs a reference no., issue date and every document received.' },
+    { name: 'stage', label: 'Stage', type: 'select', required: true, options: toOptions(stages), span: 2, hint: 'Stages move forward here. Use Step back one stage to return to the previous stage. The final stage needs a reference no., issue date and every document received.' },
     { name: 'applicationDate', label: 'Application date', type: 'date' },
     { name: 'orderDate', label: 'Court order date', type: 'date' },
     { name: 'referenceNo', label: meta.refLabel, type: 'text', hidden: (v) => v.stage !== stages[stages.length - 1] },
@@ -83,6 +90,7 @@ export function Section33Manager({ kind, caseId }: { kind: Section33Kind; caseId
       items={[
         { label: 'Open checklist & details', icon: <ClipboardList size={15} />, onClick: () => setViewing(r.id) },
         { label: 'Update stage / dates', icon: <Pencil size={15} />, onClick: () => setUpdating(r.r), hidden: r.complete },
+        { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('section33', r.r.id), onClick: () => void stepBack('section33', r.r.id, `${r.r.kind} ${caseOf(r.r.caseId)?.caseNo ?? r.r.id}`) },
         { label: 'Open case', icon: <Stamp size={15} />, onClick: () => nav(`/legal/cases/${r.r.caseId}`), divider: true },
       ]}
       trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label="Actions" onClick={toggle}><MoreHorizontal size={16} /></button>}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BadgeCheck, Banknote, Coins, CheckCircle2, Eye, FileCheck2, MoreHorizontal, PlayCircle, Plus, Trash2, XCircle } from 'lucide-react';
+import { BadgeCheck, Banknote, Coins, CheckCircle2, Eye, FileCheck2, MoreHorizontal, PlayCircle, Plus, Trash2, Undo2, XCircle } from 'lucide-react';
 import type { LegalCost, WorkOrder } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { DetailDrawer, DetailGrid } from '../../components/modals/DetailDrawer';
@@ -11,9 +11,12 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { StatCard } from '../../components/common/StatCard';
 import { Banner, KpiGrid, MiniTable, SubTabs, useAct, useConfirm } from '../../components/rm/ui';
 import { useAuth } from '../../hooks/useAuth';
-import { useCollection } from '../../hooks/useData';
+import { useCollection, useRefs } from '../../hooks/useData';
+import { assignedRmFilter } from '../../utils/rmFilter';
 import { COST_STATUSES, COST_TYPES, VENDOR_TYPES, WORK_TYPES, costSummary, workOrderFinance, workOrderSummary } from '../../services/legalEngine';
 import { advanceLegalCost, createWorkOrder, deleteLegalCost, recordWorkOrderPayment, setWorkOrderStatus } from '../../services/legalOps';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { addDays, formatBDT, formatBDTCompact, formatDate, todayISO } from '../../utils/format';
 import { lawChamberOptions, loanOptions, toOptions, valuationVendorOptions } from '../../utils/options';
 import { CostModal } from './LegalModals';
@@ -23,9 +26,11 @@ import { CostModal } from './LegalModals';
 /* ------------------------------------------------------------------ */
 export function CostManager({ caseId }: { caseId?: string }) {
   const all = useCollection('legal_costs');
+  const refs = useRefs();
   const cases = useCollection('legal_cases');
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const nav = useNavigate();
   const { can } = useAuth();
   const canEditLegal = can('legal', 'edit') || can('legal', 'approve');
@@ -60,6 +65,7 @@ export function CostManager({ caseId }: { caseId?: string }) {
   const filters: FilterDef<LegalCost>[] = [
     { key: 'type', label: 'Type', options: toOptions(COST_TYPES), accessor: (x) => x.costType },
     { key: 'status', label: 'Status', options: toOptions(COST_STATUSES), accessor: (x) => x.status },
+    assignedRmFilter(refs.rms.values(), (x) => refs.loans.get(x.loanId)?.rmId),
   ];
   return (
     <div className="space-y-4">
@@ -84,6 +90,7 @@ export function CostManager({ caseId }: { caseId?: string }) {
             items={[
               { label: 'Approve', icon: <BadgeCheck size={15} />, hidden: x.status !== 'Estimated' || !canEditLegal, onClick: () => act(() => advanceLegalCost(x.id, 'Approved'), 'Cost approved') },
               { label: 'Mark as paid', icon: <CheckCircle2 size={15} />, hidden: x.status === 'Paid' || !canEditLegal, onClick: () => void pay(x) },
+              { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('legalCost', x.id), onClick: () => void stepBack('legalCost', x.id, x.costType) },
               { label: 'Delete', icon: <Trash2 size={15} />, danger: true, hidden: x.status === 'Paid' || !canDeleteLegal, onClick: () => void remove(x) },
             ]}
             trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label="Cost actions" onClick={toggle}><MoreHorizontal size={16} /></button>}
@@ -108,10 +115,12 @@ export function WorkOrderManager({ caseId, loanId }: { caseId?: string; loanId?:
   const cases = useCollection('legal_cases');
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<WorkOrder | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const today = todayISO();
+  const refs = useRefs();
   const list = useMemo(() => all.filter((w) => (!caseId || w.caseId === caseId) && (!loanId || w.loanId === loanId)), [all, caseId, loanId]);
   const rows: WoRow[] = useMemo(() => list.map((w) => ({ ...w, fin: workOrderFinance(w, today) })), [list, today]);
   const sum = useMemo(() => workOrderSummary(list, today), [list, today]);
@@ -136,6 +145,7 @@ export function WorkOrderManager({ caseId, loanId }: { caseId?: string; loanId?:
     { key: 'pay', label: 'Payment', options: toOptions(['Unpaid', 'Advance paid', 'Part paid', 'Fully paid']), accessor: (w) => w.fin.payState },
     { key: 'type', label: 'Work type', options: toOptions(WORK_TYPES), accessor: (w) => w.workType },
     { key: 'vendor', label: 'Vendor type', options: toOptions(VENDOR_TYPES), accessor: (w) => w.vendorType },
+    assignedRmFilter(refs.rms.values(), (w) => loanOf(w.loanId)?.rmId),
   ];
 
   const complete = async (w: WorkOrder) => {
@@ -210,6 +220,7 @@ export function WorkOrderManager({ caseId, loanId }: { caseId?: string; loanId?:
               { label: 'Record payment', icon: <Banknote size={15} />, hidden: w.status === 'Cancelled' || w.fin.remaining <= 0, onClick: () => setPaying(w) },
               { label: 'Start work', icon: <PlayCircle size={15} />, hidden: w.status !== 'Issued', onClick: () => act(() => setWorkOrderStatus(w.id, 'In Progress'), 'Work started') },
               { label: 'Mark completed', icon: <CheckCircle2 size={15} />, hidden: w.status === 'Completed' || w.status === 'Cancelled', onClick: () => void complete(w) },
+              { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('workOrder', w.id), onClick: () => void stepBack('workOrder', w.id, w.workOrderNo) },
               { label: 'Cancel', icon: <XCircle size={15} />, danger: true, hidden: w.status === 'Completed' || w.status === 'Cancelled', onClick: () => void cancel(w) },
             ]}
             trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label="Work order actions" onClick={toggle}><MoreHorizontal size={16} /></button>}

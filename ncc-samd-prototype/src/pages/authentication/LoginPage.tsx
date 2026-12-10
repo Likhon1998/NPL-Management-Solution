@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, CheckCircle2, ChevronDown, Eye, EyeOff, Lock, LogIn, User as UserIcon } from 'lucide-react';
 import type { Role, User } from '../../types';
@@ -7,14 +7,14 @@ import { useCollection } from '../../hooks/useData';
 import { BrandLogo } from '../../components/layout/BrandLogo';
 import { BankToggle } from '../../components/common/BankToggle';
 import { useBank } from '../../theme/bankTheme';
-import { employeeIdNumber } from '../../utils/format';
+import { employeeIdNumber, formatEID } from '../../utils/format';
 import { cn } from '../../utils/cn';
 
 const DEMO_PASSWORD = 'pass123';
 
 function userLabel(u: User) {
   const id = employeeIdNumber(u.employeeId);
-  return id ? `${u.name} – ${id}` : u.name;
+  return id ? `${u.name} – ${formatEID(u.employeeId)}` : u.name;
 }
 
 function groupUsersByRole(users: User[], roles: Role[]) {
@@ -31,85 +31,204 @@ function groupUsersByRole(users: User[], roles: Role[]) {
   return [...map.values()].sort((a, b) => a.role.name.localeCompare(b.role.name));
 }
 
-function UserPicker({
+function userMatches(u: User, roleName: string, query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const hay = [u.name, u.username, u.employeeId, employeeIdNumber(u.employeeId), formatEID(u.employeeId), userLabel(u), roleName]
+    .filter(Boolean)
+    .join(' ')
+    .toLowerCase();
+  return hay.includes(q);
+}
+
+function findAccount(users: User[], typed: string) {
+  const q = typed.trim().toLowerCase();
+  if (!q) return undefined;
+  const idQuery = employeeIdNumber(typed).toLowerCase();
+  return users.find((u) => {
+    const employeeId = employeeIdNumber(u.employeeId).toLowerCase();
+    const rawId = String(u.employeeId ?? '').toLowerCase();
+    return (
+      u.username.toLowerCase() === q ||
+      employeeId === q ||
+      employeeId === idQuery ||
+      rawId === q ||
+      userLabel(u).toLowerCase() === q ||
+      u.name.toLowerCase() === q
+    );
+  });
+}
+
+function UserCombo({
   users,
   roles,
   value,
-  onChange,
+  text,
+  onTextChange,
+  onSelect,
 }: {
   users: User[];
   roles: Role[];
   value: string;
-  onChange: (user: User) => void;
+  text: string;
+  onTextChange: (next: string) => void;
+  onSelect: (user: User) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [highlight, setHighlight] = useState(0);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const groups = useMemo(() => groupUsersByRole(users, roles), [users, roles]);
+  const inputRef = useRef<HTMLInputElement>(null);
   const selected = users.find((u) => u.id === value);
+  const groups = useMemo(() => groupUsersByRole(users, roles), [users, roles]);
+  const showingSelection = Boolean(selected && text === userLabel(selected));
+  const filtered = useMemo(() => {
+    const query = showingSelection ? '' : text;
+    return groups
+      .map(({ role, users: list }) => ({
+        role,
+        users: list.filter((u) => userMatches(u, role.name, query)),
+      }))
+      .filter((g) => g.users.length > 0);
+  }, [groups, showingSelection, text]);
+  const flat = useMemo(() => filtered.flatMap((g) => g.users), [filtered]);
 
   useEffect(() => {
     if (!open) return;
     const onDoc = (e: MouseEvent) => {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
-    };
     document.addEventListener('mousedown', onDoc);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
+    return () => document.removeEventListener('mousedown', onDoc);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    if (showingSelection) {
+      const idx = flat.findIndex((u) => u.id === value);
+      setHighlight(idx >= 0 ? idx : 0);
+      return;
+    }
+    setHighlight(0);
+  }, [text, open, showingSelection, value, flat]);
+
+  useEffect(() => {
+    if (!open) return;
+    const el = wrapRef.current?.querySelector<HTMLElement>(`[data-option-index="${highlight}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [highlight, open]);
+
+  const selectCurrentLabel = () => {
+    const input = inputRef.current;
+    if (!input || !showingSelection) return;
+    requestAnimationFrame(() => input.select());
+  };
+
+  const choose = (user: User) => {
+    onSelect(user);
+    setOpen(false);
+  };
+
+  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setOpen(true);
+      setHighlight((i) => Math.min(i + 1, Math.max(flat.length - 1, 0)));
+      return;
+    }
+    if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setOpen(true);
+      setHighlight((i) => Math.max(i - 1, 0));
+      return;
+    }
+    if (e.key === 'Escape') {
+      setOpen(false);
+      return;
+    }
+    if (e.key === 'Enter' && open && flat[highlight] && !findAccount(users, text)) {
+      e.preventDefault();
+      choose(flat[highlight]);
+    }
+  };
+
+  let optionIndex = -1;
+
   return (
-    <div ref={wrapRef} className="relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label="Select user name and ID"
-        onClick={() => setOpen((o) => !o)}
-        className={cn('login-field flex w-full items-center gap-2.5 px-3.5 py-3 text-left transition focus:outline-none focus:ring-2 focus:ring-[color:var(--login-primary)]/30')}
-      >
-        <UserIcon size={16} className="shrink-0 text-[color:var(--login-primary)]" />
-        <span className={cn('min-w-0 flex-1 truncate text-[13px]', selected ? 'font-semibold text-slate-800' : 'text-slate-400')}>
-          {selected ? userLabel(selected) : 'Select user name and ID'}
-        </span>
-        <ChevronDown size={15} className={cn('shrink-0 text-slate-400 transition', open && 'rotate-180')} />
-      </button>
+    <div ref={wrapRef} className={cn('relative', open && 'z-40')}>
+      <div className="relative">
+        <UserIcon size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[color:var(--login-primary)]" />
+        <input
+          ref={inputRef}
+          id="login-user"
+          type="text"
+          role="combobox"
+          aria-expanded={open}
+          aria-controls="login-user-list"
+          aria-autocomplete="list"
+          aria-label="User name and ID"
+          autoComplete="off"
+          placeholder="Type username, name, or ID, or select"
+          className="login-field w-full py-3 pl-10 pr-10 text-[13px] font-semibold text-slate-800"
+          value={text}
+          onFocus={() => {
+            setOpen(true);
+            selectCurrentLabel();
+          }}
+          onClick={() => selectCurrentLabel()}
+          onChange={(e) => {
+            onTextChange(e.target.value);
+            setOpen(true);
+          }}
+          onKeyDown={onKeyDown}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-label={open ? 'Hide user list' : 'Show user list'}
+          className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:text-slate-700"
+          onClick={() => setOpen((o) => !o)}
+        >
+          <ChevronDown size={15} className={cn('transition', open && 'rotate-180')} />
+        </button>
+      </div>
 
       {open && (
-        <div role="listbox" aria-label="Users by role" className="login-picker-menu absolute left-0 right-0 z-50 mt-1.5 max-h-72 overflow-y-auto py-1">
-          <div className="border-b border-slate-100 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">Select user name and ID</div>
-          {groups.map(({ role, users: list }) => (
+        <div id="login-user-list" role="listbox" aria-label="Users by role" className="login-picker-menu absolute left-0 right-0 z-50 mt-1.5 max-h-72 overflow-y-auto py-1">
+          <div className="border-b border-slate-100 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+            Select a user, or keep typing to search
+          </div>
+          {filtered.map(({ role, users: list }) => (
             <div key={role.id} className="py-1">
               <div className="px-3 py-1 text-[12px] font-bold text-slate-800">{role.name}</div>
               {list.map((u) => {
+                optionIndex += 1;
+                const index = optionIndex;
                 const active = u.id === value;
+                const lit = index === highlight;
                 return (
                   <button
                     key={u.id}
                     type="button"
                     role="option"
+                    data-option-index={index}
                     aria-selected={active}
-                    onClick={() => {
-                      onChange(u);
-                      setOpen(false);
-                    }}
+                    onMouseEnter={() => setHighlight(index)}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => choose(u)}
                     className={cn(
-                      'flex w-full items-center px-3 py-1.5 pl-6 text-left text-[13px] transition',
-                      active ? 'bg-[color:var(--login-primary)] font-medium text-white' : 'text-slate-700 hover:bg-[color:var(--login-primary)] hover:text-white',
+                      'flex w-full items-center gap-2 px-3 py-1.5 pl-6 text-left text-[13px] transition',
+                      lit ? 'bg-[color:var(--login-primary)] font-medium text-white' : active ? 'bg-[color:var(--login-primary)]/10 font-medium text-slate-800' : 'text-slate-700 hover:bg-[color:var(--login-primary)] hover:text-white',
                     )}
                   >
-                    <span className="truncate">{userLabel(u)}</span>
+                    <span className="min-w-0 flex-1 truncate">{u.name}</span>
+                    <span className={cn('shrink-0 text-[11px] font-semibold tabular-nums', lit ? 'text-white' : 'text-slate-600')}>{formatEID(u.employeeId)}</span>
+                    <span className={cn('hidden shrink-0 text-[11px] sm:inline', lit ? 'text-white/80' : 'text-slate-400')}>{u.username}</span>
                   </button>
                 );
               })}
             </div>
           ))}
-          {!groups.length && <div className="px-3 py-4 text-center text-[12px] text-slate-500">No active users available.</div>}
+          {!flat.length && <div className="px-3 py-4 text-center text-[12px] text-slate-500">No matching user. You can still sign in with a username or ID.</div>}
         </div>
       )}
     </div>
@@ -124,6 +243,7 @@ export function LoginPage() {
   const users = useCollection('users');
   const roles = useCollection('roles');
   const [userId, setUserId] = useState('');
+  const [accountText, setAccountText] = useState('');
   const [password, setPassword] = useState(DEMO_PASSWORD);
   const [show, setShow] = useState(false);
   const [remember, setRemember] = useState(true);
@@ -132,30 +252,48 @@ export function LoginPage() {
   useEffect(() => {
     if (userId && users.some((u) => u.id === userId && u.status === 'Active')) return;
     const admin = users.find((u) => u.username === 'admin' && u.status === 'Active');
-    if (admin) setUserId(admin.id);
+    if (admin) {
+      setUserId(admin.id);
+      setAccountText(userLabel(admin));
+    }
   }, [users, userId]);
-
-  const selected = users.find((u) => u.id === userId);
 
   const pickUser = (u: User) => {
     setUserId(u.id);
+    setAccountText(userLabel(u));
     setPassword(DEMO_PASSWORD);
+    setError('');
+  };
+
+  const changeAccountText = (next: string) => {
+    setAccountText(next);
+    const match = findAccount(users, next);
+    setUserId(match?.id ?? '');
     setError('');
   };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (!selected) {
-      setError('Select a user from the dropdown.');
+    const typed = accountText.trim();
+    if (!typed) {
+      setError('Select a user, or type a username, name, or ID.');
       return;
     }
-    if (!password) {
+    if (!password.trim()) {
       setError('Enter the password.');
       return;
     }
-    const res = login(selected.username, password);
-    if (!res.ok) setError(res.error ?? 'Login failed.');
-    else navigate('/', { replace: true });
+    const roleName = (u: User) => roles.find((r) => r.id === u.roleId)?.name ?? '';
+    const partial = users.filter((u) => u.status === 'Active' && userMatches(u, roleName(u), typed));
+    const account = findAccount(users, typed) ?? users.find((u) => u.id === userId) ?? (partial.length === 1 ? partial[0] : undefined);
+    const loginName = account?.username ?? typed;
+    try {
+      const res = login(loginName, password.trim());
+      if (!res.ok) setError(res.error ?? 'Login failed.');
+      else navigate('/', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Login failed.');
+    }
   };
 
   return (
@@ -208,8 +346,13 @@ export function LoginPage() {
               )}
 
               <div>
-                <label className="login-label">User Name and ID</label>
-                <UserPicker users={users} roles={roles} value={userId} onChange={pickUser} />
+                <label htmlFor="login-user" className="login-label">
+                  User Name and ID
+                </label>
+                <UserCombo users={users} roles={roles} value={userId} text={accountText} onTextChange={changeAccountText} onSelect={pickUser} />
+                <p className="mt-1.5 text-[11px] text-slate-500">
+                  Type <span className="font-semibold text-slate-700">admin</span>, a name, or an ID — or select a user from the list.
+                </p>
               </div>
 
               <div className="mt-4">
@@ -227,7 +370,7 @@ export function LoginPage() {
                       setPassword(e.target.value);
                       setError('');
                     }}
-                    autoComplete={remember ? 'current-password' : 'off'}
+                    autoComplete="off"
                   />
                   <button
                     type="button"

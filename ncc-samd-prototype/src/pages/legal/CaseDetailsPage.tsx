@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, CalendarPlus, CheckCircle2, Coins, FileText, Gavel, Hammer, History, LayoutList, MoreHorizontal, Pencil, PauseCircle, PlayCircle, Printer, Stamp, UserCog, Wrench, XCircle } from 'lucide-react';
+import { ArrowLeft, CalendarPlus, CheckCircle2, Coins, FileText, Gavel, Hammer, History, LayoutList, MoreHorizontal, Pencil, PauseCircle, PlayCircle, Printer, Stamp, Undo2, UserCog, Wrench, XCircle } from 'lucide-react';
 import { PageHeader } from '../../components/common/PageHeader';
 import { PopoverMenu } from '../../components/common/PopoverMenu';
 import { StatusBadge } from '../../components/common/StatusBadge';
@@ -13,6 +13,8 @@ import { useCollection } from '../../hooks/useData';
 import { useLegalData } from '../../hooks/useModuleData';
 import { summarizeCases } from '../../services/legalEngine';
 import { cancelDiaryEntry, completeDiaryEntry } from '../../services/legalOps';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { formatBDT, formatBDTCompact, formatDate, todayISO } from '../../utils/format';
 import { AssignLawyerModal, CaseFormModal, CostModal, DiaryEntryModal, HearingModal, useCaseStatusAction } from './LegalModals';
 import { AuctionManager } from './AuctionsTab';
@@ -30,6 +32,7 @@ export function CaseDetailsPage() {
   const act = useAct();
   const confirm = useConfirm();
   const changeStatus = useCaseStatusAction();
+  const stepBack = useStepBack();
   const [dlg, setDlg] = useState<Dlg>(null);
   const [hearingEntry, setHearingEntry] = useState<string | undefined>();
   const today = todayISO();
@@ -133,12 +136,13 @@ export function CaseDetailsPage() {
                 <td className="td max-w-[320px] text-xs text-slate-600">{e.outcome ?? e.notes ?? '—'}{e.nextDate ? ` · next ${formatDate(e.nextDate)}` : ''}</td>
                 <td className="td text-xs text-slate-500">{e.enteredByName}</td>
                 <td className="td w-px">
-                  {e.status === 'Scheduled' && openCase && (
+                  {((e.status === 'Scheduled' && openCase) || describeStepBack('diary', e.id)) && (
                     <PopoverMenu
                       items={[
-                        { label: 'Record hearing update', icon: <Gavel size={15} />, hidden: e.entryType !== 'Hearing' || e.date > today, onClick: () => { setHearingEntry(e.id); setDlg('hearing'); } },
-                        { label: 'Mark completed', icon: <CheckCircle2 size={15} />, hidden: e.entryType === 'Hearing' || e.date > today, onClick: () => void completeEntry(e) },
-                        { label: 'Cancel entry', icon: <XCircle size={15} />, danger: true, onClick: () => void cancelEntry(e) },
+                        { label: 'Record hearing update', icon: <Gavel size={15} />, hidden: e.status !== 'Scheduled' || !openCase || e.entryType !== 'Hearing' || e.date > today, onClick: () => { setHearingEntry(e.id); setDlg('hearing'); } },
+                        { label: 'Mark completed', icon: <CheckCircle2 size={15} />, hidden: e.status !== 'Scheduled' || !openCase || e.entryType === 'Hearing' || e.date > today, onClick: () => void completeEntry(e) },
+                        { label: 'Cancel entry', icon: <XCircle size={15} />, danger: true, hidden: e.status !== 'Scheduled' || !openCase, onClick: () => void cancelEntry(e) },
+                        { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('diary', e.id), onClick: () => void stepBack('diary', e.id, e.title) },
                       ]}
                       trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label="Entry actions" onClick={toggle}><MoreHorizontal size={16} /></button>}
                     />
@@ -194,6 +198,9 @@ export function CaseDetailsPage() {
             <button className="btn btn-ghost btn-sm" onClick={() => nav('/legal?tab=cases')}><ArrowLeft size={14} /> Case list</button>
             <button className="btn btn-secondary btn-sm" onClick={() => window.print()}><Printer size={14} /> Print</button>
             {openCase && <button className="btn btn-primary btn-sm" onClick={() => { setHearingEntry(pendingHearing?.id); setDlg('hearing'); }}><Gavel size={14} /> Record hearing update</button>}
+            {describeStepBack('legalCaseStage', c.id) && (
+              <button className="btn btn-secondary btn-sm" onClick={() => void stepBack('legalCaseStage', c.id, c.caseNo)}><Undo2 size={14} /> Step back one stage</button>
+            )}
             <PopoverMenu
               width={230}
               items={[
@@ -204,6 +211,8 @@ export function CaseDetailsPage() {
                 { label: 'Resume case', icon: <PlayCircle size={15} />, hidden: c.status !== 'On Hold', divider: true, onClick: () => void changeStatus(c, 'Open') },
                 { label: 'Close case', icon: <XCircle size={15} />, hidden: !openCase, onClick: () => void changeStatus(c, 'Closed') },
                 { label: 'Reopen case', icon: <PlayCircle size={15} />, hidden: openCase, divider: true, onClick: () => void changeStatus(c, 'Open') },
+                { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('legalCaseStage', c.id), onClick: () => void stepBack('legalCaseStage', c.id, c.caseNo) },
+                { label: 'Step back status', icon: <Undo2 size={15} />, hidden: !describeStepBack('legalCaseStatus', c.id), onClick: () => void stepBack('legalCaseStatus', c.id, c.caseNo) },
               ]}
               trigger={({ toggle, ref }) => <button ref={ref} className="btn btn-secondary btn-sm" onClick={toggle}><MoreHorizontal size={14} /> More actions</button>}
             />

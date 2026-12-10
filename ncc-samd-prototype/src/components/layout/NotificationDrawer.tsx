@@ -1,8 +1,11 @@
+import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertOctagon, AlertTriangle, CheckCheck, CheckCircle2, Info, Trash2 } from 'lucide-react';
 import { DetailDrawer } from '../modals/DetailDrawer';
+import { useAuth } from '../../hooks/useAuth';
 import { useCollection } from '../../hooks/useData';
 import { removeRecord, updateRecord } from '../../services/repository';
+import { notificationVisibleTo } from '../../services/supervisorNotify';
 import { timeAgo } from '../../utils/format';
 import { EmptyState } from '../common/States';
 import { cn } from '../../utils/cn';
@@ -16,12 +19,17 @@ const ICONS: Record<AppNotification['type'], { icon: typeof Info; cls: string }>
 };
 
 export function NotificationDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { user, persona } = useAuth();
   const notifications = useCollection('notifications');
   const navigate = useNavigate();
-  const sorted = [...notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  const unread = notifications.filter((n) => !n.read).length;
+  const visible = useMemo(
+    () => notifications.filter((n) => notificationVisibleTo(n, user, persona)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    [notifications, user, persona],
+  );
+  const sorted = visible;
+  const unread = visible.filter((n) => !n.read).length;
 
-  const markAll = () => notifications.filter((n) => !n.read).forEach((n) => updateRecord('notifications', n.id, { read: true }, { silent: true }));
+  const markAll = () => visible.filter((n) => !n.read).forEach((n) => updateRecord('notifications', n.id, { read: true }, { silent: true }));
 
   return (
     <DetailDrawer

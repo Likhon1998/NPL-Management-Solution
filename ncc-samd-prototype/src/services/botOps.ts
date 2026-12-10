@@ -22,8 +22,8 @@ import {
   defaultVoiceScripts,
   resolveCampaignTargets,
 } from './botEngine';
-import { createAuditLog, createRecord, pushNotification, updateRecord } from './repository';
-import { appendMany, getAll, getItem, setAll } from './storage';
+import { createAuditLog, createRecord, pushNotification, removeRecord, updateRecord } from './repository';
+import { appendMany, getAll, getItem } from './storage';
 import { getActor } from './session';
 import { generateId } from '../utils/id';
 
@@ -273,7 +273,22 @@ export function simulateCampaignWave(campaignId: string, completeAll = false): B
         promisedDelta += 1;
       }
     });
-    if (newLogs.length) appendMany('bot_call_logs', newLogs);
+    if (newLogs.length) {
+      appendMany('bot_call_logs', newLogs);
+      newLogs.forEach((log) => {
+        createAuditLog({
+          module: 'AI BOT & Notifications',
+          action: 'BOT_CALL_LOGGED',
+          entityType: 'Bot Call Outcome',
+          entityId: log.id,
+          fieldChanged: 'outcome',
+          oldValue: '',
+          newValue: `${log.callStatus} · ${log.outcome}`,
+          description: `Simulated BOT call for campaign ${log.campaignId} on loan ${log.loanId}: ${log.callStatus}, ${log.outcome}.`,
+          after: log,
+        });
+      });
+    }
   } else {
     batch.forEach((loan, i) => {
       const message = renderScriptForLoan(scriptBase, loan);
@@ -376,19 +391,26 @@ export function generateAllRepaymentScores(): { count: number; high: number; med
 
   const existing = getAll('repayment_scores');
   const existingByLoan = new Map(existing.map((s) => [s.loanId, s]));
+  const kept = new Set<string>();
   const next: RepaymentScore[] = [];
+  const scoreFields = (s: Pick<RepaymentScore, 'probabilityPct' | 'band' | 'behaviorIndicators' | 'drivers' | 'suggestedSmsEn' | 'suggestedSmsBn' | 'recommendedChannel' | 'customerId'>) =>
+    JSON.stringify({
+      probabilityPct: s.probabilityPct,
+      band: s.band,
+      behaviorIndicators: s.behaviorIndicators,
+      drivers: s.drivers,
+      suggestedSmsEn: s.suggestedSmsEn,
+      suggestedSmsBn: s.suggestedSmsBn,
+      recommendedChannel: s.recommendedChannel,
+      customerId: s.customerId,
+    });
 
-  loans.forEach((loan, idx) => {
+  loans.forEach((loan) => {
     const cust = customers.get(loan.customerId);
     const rm = rms.get(loan.rmId);
     const calc = computeRepaymentAssessment(loan, cust, ctx, today, rm?.name, rm?.phone);
     const prev = existingByLoan.get(loan.id);
-    next.push({
-      id: prev?.id ?? `RPS-${String(idx + 1).padStart(5, '0')}`,
-      createdAt: prev?.createdAt ?? nowIso,
-      updatedAt: nowIso,
-      createdBy: prev?.createdBy ?? actor.id,
-      updatedBy: actor.id,
+    const payload = {
       loanId: loan.id,
       customerId: loan.customerId,
       probabilityPct: calc.probabilityPct,
@@ -399,16 +421,47 @@ export function generateAllRepaymentScores(): { count: number; high: number; med
       suggestedSmsEn: calc.suggestedSmsEn,
       suggestedSmsBn: calc.suggestedSmsBn,
       recommendedChannel: calc.recommendedChannel,
-    });
+    };
+    if (prev) {
+      kept.add(prev.id);
+      if (scoreFields(prev) === scoreFields(payload)) {
+        next.push(prev);
+        return;
+      }
+      const updated = updateRecord('repayment_scores', prev.id, payload, {
+        action: 'REPAYMENT_SCORE_UPDATED',
+        description: `Repayment score refreshed for loan ${loan.accountNo}: ${calc.probabilityPct}% (${calc.band}).`,
+      });
+      if (updated) next.push(updated);
+      return;
+    }
+    next.push(
+      createRecord('repayment_scores', payload, {
+        action: 'REPAYMENT_SCORE_CREATED',
+        description: `Repayment score generated for loan ${loan.accountNo}: ${calc.probabilityPct}% (${calc.band}).`,
+      }),
+    );
   });
 
-  setAll('repayment_scores', next);
+  existing.forEach((score) => {
+    if (!kept.has(score.id) && !next.some((s) => s.id === score.id)) {
+      removeRecord('repayment_scores', score.id, {
+        action: 'REPAYMENT_SCORE_REMOVED',
+        description: `Repayment score ${score.id} removed because loan ${score.loanId} is no longer a live overdue account.`,
+      });
+    }
+  });
+
   createAuditLog({
     module: 'AI BOT & Notifications',
     action: 'GENERATE_REPAYMENT_SCORES',
     entityType: 'RepaymentScore',
     entityId: 'PORTFOLIO',
+    fieldChanged: 'probabilityPct, band',
+    oldValue: String(existing.length),
+    newValue: String(next.length),
     description: `Generated simulated repayment probability scores & AI SMS suggestions for ${next.length} live overdue loan(s).`,
+    actor: { id: actor.id, name: actor.name, role: actor.role },
   });
 
   return {

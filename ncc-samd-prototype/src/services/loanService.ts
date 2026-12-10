@@ -135,10 +135,44 @@ export function recomputeAllLoans(opts: { source: string; actorSystem?: boolean 
     const now = new Date().toISOString();
     const hist: FieldHistory[] = [];
     let seq = getAll('field_history').reduce((m, h) => Math.max(m, parseInt(h.id.split('-')[1] ?? '0', 10) || 0), 0);
-    reclass.forEach(({ before, after }) => {
-      seq += 1;
-      hist.push({ id: `FLD-${String(seq).padStart(5, '0')}`, createdAt: now, updatedAt: now, collection: 'loans', recordId: after.id, field: 'classification', oldValue: before.classification, newValue: after.classification, changedBy: actor.id, changedByName: actor.name, changedAt: now });
-      createAuditLog({ module: 'Loan Monitoring', action: 'RECLASSIFY', entityType: 'Loan', entityId: after.id, description: `Loan ${after.accountNo} reclassified ${before.classification} → ${after.classification} (DPD ${after.dpd})`, actor });
+    loans.forEach((before, index) => {
+      const after = next[index];
+      if (after === before) return;
+      const fields = (Object.keys(after) as (keyof Loan)[]).filter((field) => field !== 'updatedAt' && field !== 'updatedBy' && JSON.stringify(before[field] ?? null) !== JSON.stringify(after[field] ?? null));
+      fields.forEach((field) => {
+        seq += 1;
+        hist.push({
+          id: `FLD-${String(seq).padStart(5, '0')}`,
+          createdAt: now,
+          updatedAt: now,
+          collection: 'loans',
+          recordId: after.id,
+          field,
+          oldValue: before[field] === undefined || before[field] === null ? '' : String(typeof before[field] === 'object' ? JSON.stringify(before[field]) : before[field]),
+          newValue: after[field] === undefined || after[field] === null ? '' : String(typeof after[field] === 'object' ? JSON.stringify(after[field]) : after[field]),
+          changedBy: actor.id,
+          changedByName: actor.name,
+          changedAt: now,
+        });
+      });
+      if (fields.length) {
+        createAuditLog({
+          module: 'Loan Monitoring',
+          action: before.classification !== after.classification ? 'RECLASSIFY' : 'DPD_REFRESH',
+          entityType: 'Loan',
+          entityId: after.id,
+          fieldChanged: fields.join(', '),
+          oldValue: fields.map((field) => `${field}: ${before[field] ?? ''}`).join(' | '),
+          newValue: fields.map((field) => `${field}: ${after[field] ?? ''}`).join(' | '),
+          description:
+            before.classification !== after.classification
+              ? `Loan ${after.accountNo} reclassified ${before.classification} → ${after.classification} (DPD ${after.dpd})`
+              : `Loan ${after.accountNo} derived fields refreshed (${fields.join(', ')})`,
+          before,
+          after,
+          actor,
+        });
+      }
     });
     if (hist.length) appendMany('field_history', hist);
     recordDpdSnapshots(getAll('loans'), 'Daily sync');

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { CloudUpload, FileClock, FileText, FileWarning, FolderOpen, HardDrive } from 'lucide-react';
 import { StatCard } from '../../components/common/StatCard';
 import { DmsBanner, DocumentTable } from '../../components/docs/DocComponents';
+import { LoanDocumentsPanel } from '../../components/docs/LoanDocumentsPanel';
 import { KpiGrid, useAct } from '../../components/rm/ui';
 import { useCollection } from '../../hooks/useData';
 import { DOC_CATEGORY_LIST, expiryState } from '../../services/infoEngine';
@@ -32,6 +33,10 @@ export function RepositoryTab() {
   return (
     <div className="space-y-4">
       <DmsBanner />
+      <section className="card p-4">
+        <h3 className="section-title mb-3">Scanned document upload against a loan</h3>
+        <LoanDocumentsPanel docs={docs} allowLoanPick />
+      </section>
       <KpiGrid cols={5}>
         <StatCard label="Documents" value={stats.total} hint={`${stats.stored} files stored in this browser`} icon={FolderOpen} accent="navy" />
         <StatCard label="Expired" value={stats.expired} icon={FileWarning} accent={stats.expired ? 'red' : 'emerald'} />

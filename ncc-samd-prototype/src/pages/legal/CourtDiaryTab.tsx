@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarDays, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Gavel, MoreHorizontal, Eye, XCircle } from 'lucide-react';
+import { CalendarDays, CalendarPlus, CheckCircle2, ChevronLeft, ChevronRight, Gavel, MoreHorizontal, Eye, Undo2, XCircle } from 'lucide-react';
 import type { CourtDiaryEntry } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { PopoverMenu } from '../../components/common/PopoverMenu';
@@ -9,11 +9,16 @@ import { Section, SubTabs, useAct, useConfirm } from '../../components/rm/ui';
 import { useLegalData } from '../../hooks/useModuleData';
 import { DIARY_TYPES, isOpenCase } from '../../services/legalEngine';
 import { cancelDiaryEntry, completeDiaryEntry } from '../../services/legalOps';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { addDays, formatDate, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
 import { cn } from '../../utils/cn';
 import { DiaryEntryModal, HearingModal } from './LegalModals';
 import type { LegalCase } from '../../types';
+import { assignedRmFilter, assignedRmOptions, matchesAssignedRm } from '../../utils/rmFilter';
+import { useRefs } from '../../hooks/useData';
+import { SearchableSelect } from '../../components/common/SearchableSelect';
 
 type Row = CourtDiaryEntry & { caseNo: string; borrower: string; court: string; lawyerName: string };
 const STATUS_STYLE: Record<string, string> = {
@@ -31,9 +36,11 @@ const addMonthsISO = (iso: string, n: number) => {
 
 export function CourtDiaryTab() {
   const d = useLegalData();
+  const refs = useRefs();
   const nav = useNavigate();
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const today = todayISO();
   const [view, setView] = useState<'calendar' | 'list'>('calendar');
   const [month, setMonth] = useState(monthStart(today));
@@ -78,6 +85,7 @@ export function CourtDiaryTab() {
           { label: 'Record hearing update', icon: <Gavel size={15} />, hidden: !(sched && e.entryType === 'Hearing' && e.date <= today), onClick: () => c && setHearing({ c, diaryId: e.id }) },
           { label: 'Mark completed', icon: <CheckCircle2 size={15} />, hidden: !(sched && e.entryType !== 'Hearing' && e.date <= today), onClick: () => void complete(e) },
           { label: 'Cancel entry', icon: <XCircle size={15} />, danger: true, hidden: !sched, onClick: () => void cancel(e) },
+          { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('diary', e.id), onClick: () => void stepBack('diary', e.id, e.title) },
         ]}
         trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label="Diary entry actions" onClick={toggle}><MoreHorizontal size={16} /></button>}
       />
@@ -107,6 +115,7 @@ export function CourtDiaryTab() {
     { key: 'status', label: 'Status', options: toOptions(['Scheduled', 'Completed', 'Adjourned', 'Cancelled']), accessor: (r) => r.status },
     { key: 'type', label: 'Entry type', options: toOptions(DIARY_TYPES), accessor: (r) => r.entryType },
     { key: 'lawyer', label: 'Lawyer', options: toOptions([...new Set(rows.map((r) => r.lawyerName).filter(Boolean))]), accessor: (r) => r.lawyerName },
+    assignedRmFilter(refs.rms.values(), (r) => d.loans.find((l) => l.id === r.loanId)?.rmId),
   ];
 
   return (

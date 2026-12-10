@@ -6,7 +6,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { useToast } from '../../hooks/useToast';
 import { cn } from '../../utils/cn';
 import { downloadBlob } from '../../utils/export';
-import { applyCbsImport, buildSampleCsv, CBS_NEW_ACCOUNT_COLUMNS, CBS_OPTIONAL_COLUMNS, CBS_REQUIRED_COLUMNS, MAX_FILE_KB, validateCbsFile, type CbsRowAction, type CbsValidation } from '../../services/cbsImport';
+import { applyCbsImport, buildSampleCsv, CBS_NEW_ACCOUNT_COLUMNS, CBS_OPTIONAL_COLUMNS, CBS_REQUIRED_COLUMNS, MAX_FILE_KB, validateCbsFile, verifyCbsSubProducts, type CbsRowAction, type CbsValidation } from '../../services/cbsImport';
 
 interface Loaded {
   text: string;
@@ -87,6 +87,7 @@ export function CbsImportTab() {
   };
 
   const v = validation;
+  const cbsCheck = verifyCbsSubProducts();
   const rows = v ? v.rows.filter((r) => filter === 'all' || r.action === filter) : [];
   const shown = showAll ? rows : rows.slice(0, 12);
   const canImport = !!v && !result && v.fileErrors.length === 0 && v.validRows > 0;
@@ -129,11 +130,21 @@ export function CbsImportTab() {
             </div>
             <div className="mb-1 mt-2 font-semibold text-slate-700">Optional</div>
             <div className="flex flex-wrap gap-1">
-              {CBS_OPTIONAL_COLUMNS.map((c) => <span key={c} className={cn('rounded px-1.5 py-px', CBS_NEW_ACCOUNT_COLUMNS.includes(c) ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-600')}>{c}</span>)}
+              {CBS_OPTIONAL_COLUMNS.map((c) => <span key={c} className={cn('rounded px-1.5 py-px', c === 'SubProductName' ? 'bg-emerald-50 font-medium text-emerald-800' : CBS_NEW_ACCOUNT_COLUMNS.includes(c) ? 'bg-violet-50 text-violet-700' : 'bg-slate-100 text-slate-600')}>{c}</span>)}
             </div>
             <p className="mt-2 text-[11px] text-slate-500">Violet columns are required only for accounts that do not exist yet (they are created). Dates use YYYY-MM-DD.</p>
+            <p className="mt-2 text-[11px] text-slate-500">SubProductName is supplied by the modified CBS API and is verified on every import. If a row has no sub-product name, the modified CBS mapping completes it from the product catalogue.</p>
           </div>
         </div>
+      </div>
+
+      <div className="card p-4" data-cbs-subproduct-check="">
+        <h3 className="section-title">CBS sub-product verification</h3>
+        <p className="mt-1 text-xs text-slate-600">{cbsCheck.summary}</p>
+        <p className="mt-1 text-[11px] text-slate-500">Loan type filtering uses the CBS sub-product name. The simulated CBS feed includes SubProductName. Rows without that name are completed so every account can still be filtered.</p>
+        {v && (
+          <p className="mt-2 text-xs text-slate-700">{v.subProductCheck}</p>
+        )}
       </div>
 
       {v && loaded && (
@@ -203,7 +214,7 @@ export function CbsImportTab() {
               <div className="overflow-x-auto rounded-lg border border-slate-200">
                 <table className="w-full min-w-max border-collapse">
                   <thead>
-                    <tr><th className="th">#</th><th className="th">AccountNo</th><th className="th">CIF</th><th className="th text-right">Principal</th><th className="th text-right">Interest</th><th className="th text-right">Penal</th><th className="th text-right">Charges</th><th className="th text-right">Unapplied</th><th className="th">Overdue since</th><th className="th">Result</th><th className="th">Detail</th></tr>
+                    <tr><th className="th">#</th><th className="th">AccountNo</th><th className="th">CIF</th><th className="th text-right">Principal</th><th className="th text-right">Interest</th><th className="th text-right">Penal</th><th className="th text-right">Charges</th><th className="th text-right">Unapplied</th><th className="th">Overdue since</th><th className="th">Sub-product</th><th className="th">Result</th><th className="th">Detail</th></tr>
                   </thead>
                   <tbody>
                     {shown.map((r) => (
@@ -217,6 +228,7 @@ export function CbsImportTab() {
                         <td className="td text-right tabular-nums">{num(r.raw.Charges)}</td>
                         <td className="td text-right tabular-nums">{num(r.raw.UnappliedInterest)}</td>
                         <td className="td">{r.raw.OverdueSince || '—'}</td>
+                        <td className="td text-[11px]">{r.subProduct ? <span>{r.subProduct}<span className="block text-[10px] text-slate-400">{r.subProductStatus === 'supplied' ? 'From CBS' : r.subProductStatus === 'completed' ? 'Completed by CBS mapping' : ''}</span></span> : '—'}</td>
                         <td className="td"><span className={cn('inline-flex whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset', ACTION_BADGE[r.action].cls)}>{ACTION_BADGE[r.action].label}</span></td>
                         <td className={cn('td max-w-[420px] whitespace-normal text-xs', r.action === 'error' ? 'text-red-700' : 'text-slate-500')}>{r.message}</td>
                       </tr>

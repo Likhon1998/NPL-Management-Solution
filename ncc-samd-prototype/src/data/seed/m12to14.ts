@@ -18,6 +18,7 @@ import type {
   UnifiedCommLog,
   ValuationVendor,
   Department,
+  OrgUnit,
 } from '../../types';
 import { seedId } from '../../utils/id';
 import { addDays, formatBDT } from '../../utils/format';
@@ -282,6 +283,36 @@ export function buildDepartments(): Department[] {
     email: d[6],
     phone: d[7],
     description: d[8],
+    status: 'Active' as const,
+  }));
+}
+
+/** Organizational units under each department for user organization and assignment. */
+export function buildOrgUnits(): OrgUnit[] {
+  // [code, name, deptNo, regionNo, branchNo, headUserNo, description]
+  const defs: [string, string, number, number | undefined, number | undefined, number | undefined, string][] = [
+    ['UNT-HO-POL', 'SAM Policy Unit', 1, undefined, undefined, 2, 'Special asset policy, BB reporting pack and recovery-head approvals.'],
+    ['UNT-HO-CRD', 'HO Coordination Unit', 1, undefined, undefined, 3, 'Head-office coordination of regional recovery operations and escalations.'],
+    ['UNT-COR-WK', 'Corporate Workout Unit', 2, undefined, undefined, 13, 'High-value corporate NPL workout, restructuring support and account follow-up.'],
+    ['UNT-COR-MN', 'Corporate Monitoring Unit', 2, undefined, undefined, 4, 'Supervisor monitoring of corporate recovery portfolios and RM performance.'],
+    ['UNT-SME-RC', 'SME Recovery Unit', 3, 1, undefined, 5, 'SME collection operations, field RM assignment and regional follow-up.'],
+    ['UNT-RET-CD', 'Retail & Cards Recovery Unit', 3, 1, undefined, 7, 'Retail (Home / Car / Personal) and Cards recovery operations.'],
+    ['UNT-LEG-LT', 'Litigation Unit', 4, undefined, undefined, 8, 'Artha Rin suits, NI Act cases, court diary and panel-lawyer coordination.'],
+    ['UNT-LEG-DC', 'Legal Documentation Unit', 4, undefined, undefined, 9, 'Legal notices, case files and documentation support for litigation.'],
+    ['UNT-WO-RC', 'Write-off Recovery Unit', 5, undefined, undefined, 3, 'Post write-off recovery tracking, provisioning follow-up and settlements.'],
+    ['UNT-COL-CT', 'Collateral Control Unit', 6, 1, 1, undefined, 'Security registration, valuations, insurance expiry and collateral control.'],
+    ['UNT-AUD-RV', 'Compliance Review Unit', 7, undefined, undefined, 11, 'Internal audit sampling, BRPD compliance checks and control testing.'],
+    ['UNT-MIS-AD', 'System Admin Unit', 8, undefined, undefined, 1, 'User administration, RBAC, scheduler and communication gateway operations.'],
+  ];
+  return defs.map((d, i) => ({
+    ...base('org_units', i + 1, 300),
+    code: d[0],
+    name: d[1],
+    departmentId: seedId('departments', d[2]),
+    regionId: d[3] ? seedId('regions', d[3]) : undefined,
+    branchId: d[4] ? seedId('branches', d[4]) : undefined,
+    headUserId: d[5] ? seedId('users', d[5]) : undefined,
+    description: d[6],
     status: 'Active' as const,
   }));
 }

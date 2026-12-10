@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import { CheckCircle2, FastForward, MessageSquare, PhoneCall, Play, Plus, Radio, Search, Square } from 'lucide-react';
+import { CheckCircle2, FastForward, MessageSquare, PhoneCall, Play, Plus, Radio, Search, Square, Undo2 } from 'lucide-react';
 import type { BotCampaign } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { Modal } from '../../components/modals/Modal';
 import { Banner, KV, MiniTable, useAct, useConfirm } from '../../components/rm/ui';
 import { useCollection, useRefs } from '../../hooks/useData';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import {
   defaultSmsScripts,
   defaultVoiceScripts,
@@ -36,6 +38,7 @@ export function BotCampaignsManager({ channel }: { channel: 'BOT Call' | 'SMS' }
   const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
 
   const [createOpen, setCreateOpen] = useState(false);
   const [inspect, setInspect] = useState<BotCampaign | null>(null);
@@ -322,6 +325,11 @@ export function BotCampaignsManager({ channel }: { channel: 'BOT Call' | 'SMS' }
         }
         actions={(c) => (
           <div className="flex justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+            {describeStepBack('campaign', c.id) && (
+              <button className="btn btn-secondary btn-sm" title="Step back one stage" onClick={() => void stepBack('campaign', c.id, c.name)}>
+                <Undo2 size={13} /> Step back
+              </button>
+            )}
             {c.status === 'Running' ? (
               <>
                 <button

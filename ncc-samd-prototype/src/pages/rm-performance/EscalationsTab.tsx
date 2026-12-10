@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlarmClockOff, ArrowUpCircle, CheckCircle2, MoreVertical, Plus, ScanSearch, ShieldAlert, Siren } from 'lucide-react';
+import { AlarmClockOff, ArrowUpCircle, CheckCircle2, MoreVertical, Plus, ScanSearch, ShieldAlert, Siren, Undo2 } from 'lucide-react';
 import type { Escalation } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { FormModal } from '../../components/modals/FormModal';
@@ -10,6 +10,8 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { AuditHistoryTimeline } from '../../components/common/AuditHistoryTimeline';
 import { Banner, KpiGrid, LoanCell, useAct, useConfirm, useRmData } from '../../components/rm/ui';
 import { useRefs } from '../../hooks/useData';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { assignEscalation, escalateToHead, raiseEscalation, runEscalationScan, setEscalationStatus } from '../../services/rmOps';
 import { ESCALATION_STATUSES, ESCALATION_TYPES, isEscalationOpen } from '../../services/rmEngine';
 import { formatDate, todayISO } from '../../utils/format';
@@ -23,6 +25,7 @@ export function EscalationsTab() {
   const refs = useRefs();
   const act = useAct();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const today = todayISO();
   const [form, setForm] = useState(false);
   const [assign, setAssign] = useState<Escalation | null>(null);
@@ -101,6 +104,7 @@ export function EscalationsTab() {
               { label: 'Resolve', hidden: !isEscalationOpen(e), divider: true, onClick: () => void resolve(e, 'Resolved') },
               { label: 'Close – no action needed', hidden: !isEscalationOpen(e), onClick: () => void resolve(e, 'Closed (No Action)') },
               { label: 'Reopen', hidden: isEscalationOpen(e), onClick: () => act(() => setEscalationStatus(e.id, 'Open'), 'Escalation reopened') },
+              { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('escalation', e.id), onClick: () => void stepBack('escalation', e.id, e.title) },
             ]}
           />
         )}

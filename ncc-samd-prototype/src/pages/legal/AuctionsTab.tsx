@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Ban, CalendarClock, Coins, Eye, Gavel, Hammer, MoreHorizontal, Newspaper, Plus, Send, Wallet } from 'lucide-react';
+import { Ban, CalendarClock, Coins, Eye, Gavel, Hammer, MoreHorizontal, Newspaper, Plus, Send, Undo2, Wallet } from 'lucide-react';
 import type { Auction } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { DetailDrawer, DetailGrid } from '../../components/modals/DetailDrawer';
@@ -17,9 +17,10 @@ import { addPublication, createAuction, postAuctionProceeds, recordAuctionResult
 import { PAYMENT_MODES } from '../../services/rmEngine';
 import { addDays, formatBDT, formatBDTCompact, formatDate, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
-import { useCollection } from '../../hooks/useData';
+import { useCollection, useRefs } from '../../hooks/useData';
 import { CostModal } from './LegalModals';
-
+import { assignedRmFilter } from '../../utils/rmFilter';
+import { useStepBack } from '../../hooks/useStepBack';
 type Row = Auction & { id: string };
 type Dialog = { kind: 'pub' | 'result' | 'proceeds' | 'reschedule' | 'postpone' | 'cancel' | 'cost'; a: Auction } | { kind: 'new' } | null;
 
@@ -28,8 +29,10 @@ export function AuctionManager({ caseId }: { caseId?: string }) {
   const d = useLegalData();
   const nav = useNavigate();
   const act = useAct();
+  const refs = useRefs();
   const today = todayISO();
   const [dialog, setDialog] = useState<Dialog>(null);
+  const stepBack = useStepBack();
   const [viewing, setViewing] = useState<string | null>(null);
   const scoped = useMemo(() => (caseId ? { ...d, auctions: d.auctions.filter((a) => a.caseId === caseId) } : d), [d, caseId]);
   const sum = useMemo(() => auctionSummary(scoped, today), [scoped, today]);
@@ -64,7 +67,10 @@ export function AuctionManager({ caseId }: { caseId?: string }) {
     { key: 'sold', header: 'Sale amount', align: 'right', accessor: (a) => a.soldAmount ?? 0, render: (a) => (a.soldAmount ? formatBDT(a.soldAmount) : '—') },
     { key: 'posted', header: 'Proceeds posted', align: 'right', accessor: (a) => a.proceedsPosted ?? 0, render: (a) => (a.status === 'Sold' ? <span className={(a.soldAmount ?? 0) - (a.proceedsPosted ?? 0) > 0 ? 'font-semibold text-amber-600' : ''}>{formatBDT(a.proceedsPosted ?? 0)}</span> : '—') },
   ];
-  const filters: FilterDef<Row>[] = [{ key: 'status', label: 'Status', options: toOptions(AUCTION_STATUSES), accessor: (a) => a.status }];
+  const filters: FilterDef<Row>[] = [
+    { key: 'status', label: 'Status', options: toOptions(AUCTION_STATUSES), accessor: (a) => a.status },
+    assignedRmFilter(refs.rms.values(), (a) => loanOf(a.loanId)?.rmId),
+  ];
 
   const actions = (a: Row) => {
     const open = a.status === 'Planned' || a.status === 'Notice Published' || a.status === 'Postponed';

@@ -8,6 +8,7 @@ import {
   Play,
   RotateCcw,
   ShieldCheck,
+  Undo2,
 } from 'lucide-react';
 import type { ComplianceItem, ComplianceRegisterGroup } from '../../types';
 import { StatCard } from '../../components/common/StatCard';
@@ -18,6 +19,8 @@ import { DataTable, type Column, type FilterDef } from '../../components/tables/
 import type { FieldDef } from '../../components/forms/types';
 import { FormModal } from '../../components/modals/FormModal';
 import { useConfirm } from '../../hooks/useConfirm';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { useToast } from '../../hooks/useToast';
 import { useAuth } from '../../hooks/useAuth';
 import { updateRecord } from '../../services/repository';
@@ -162,6 +165,7 @@ export function ComplianceChecklistSection({
   const toast = useToast();
   const { user } = useAuth();
   const [evidencing, setEvidencing] = useState<ComplianceItem | null>(null);
+  const stepBack = useStepBack();
 
   const columns: Column<ComplianceItem>[] = [
     { key: 'reference', header: 'Ref.', render: (c) => <span className="font-mono text-xs font-semibold text-navy-800">{c.reference}</span> },
@@ -283,6 +287,12 @@ export function ComplianceChecklistSection({
             label: 'Attach Evidence / Complete…',
             icon: <FilePlus2 size={15} className="text-emerald-600" />,
             onClick: setEvidencing,
+          },
+          {
+            label: 'Step back one stage',
+            icon: <Undo2 size={15} />,
+            hidden: (c) => !describeStepBack('compliance', c.id),
+            onClick: (c) => void stepBack('compliance', c.id, c.reference),
           },
           {
             label: 'Re-open Item',

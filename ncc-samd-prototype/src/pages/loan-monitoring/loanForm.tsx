@@ -7,6 +7,7 @@ import { useToast } from '../../hooks/useToast';
 import { todayISO } from '../../utils/format';
 import { branchOptions, customerOptions, lookupOptions, monitoringOfficerOptions, rmOptions, toOptions } from '../../utils/options';
 import { calculateInstallment, INSTALLMENT_FREQUENCIES } from '../../services/business';
+import { assignSubProduct, resolveSubProduct, subProductOptions, subProductsFor } from '../../utils/subProduct';
 import { createRecord, updateRecord } from '../../services/repository';
 
 export const LOAN_STATUSES = ['Active', 'Rescheduled', 'In Litigation', 'Settled', 'Written Off', 'Closed'];
@@ -22,7 +23,12 @@ export const loanFields: FieldDef[] = [
   { name: 'rmId', label: 'Recovery Manager', type: 'select', required: true, options: rmOptions },
   { name: 'relationshipOfficer', label: 'Relationship Officer (branch)', type: 'text', hint: 'Branch officer who owns the customer relationship. Defaults to the branch manager.' },
   { name: 'monitoringOfficerId', label: 'monitoring officer', type: 'select', required: true, options: monitoringOfficerOptions, hideInDetail: true },
-  { name: 'product', label: 'Loan product', type: 'select', required: true, options: () => lookupOptions('Loan Product') },
+  { name: 'product', label: 'Loan product', type: 'select', required: true, options: () => lookupOptions('Loan Product'), effects: ({ values, setValue }) => {
+    const allowed = subProductsFor(String(values.product ?? ''));
+    const current = String(values.subProduct ?? '');
+    if (!current || (allowed.length && !allowed.includes(current))) setValue('subProduct', allowed[0] ?? '');
+  } },
+  { name: 'subProduct', label: 'Sub-product name', type: 'select', required: true, options: (values) => subProductOptions(String(values.product ?? '')), hint: 'CBS sub-product name used to filter loans by loan type.' },
   { name: 'status', label: 'Loan status', type: 'select', required: true, options: toOptions(LOAN_STATUSES), format: 'status' },
   { name: 'sanctionDate', label: 'Sanction date', type: 'date', required: true },
   { name: 'disbursementDate', label: 'Disbursement date', type: 'date', required: true },
@@ -56,6 +62,9 @@ export function prepareLoan(v: Record<string, unknown>, refs: Refs, existing?: L
   if (!picked.oldestUnpaidDueDate) picked.oldestUnpaidDueDate = undefined;
   const cust = refs.customers.get(String(picked.customerId));
   picked.retailType = cust?.borrowerType === 'Retail' ? RETAIL_PRODUCTS[String(picked.product)] ?? cust.retailType : undefined;
+  const chosen = String(picked.subProduct ?? '').trim();
+  picked.subProduct = chosen || assignSubProduct(String(picked.product ?? ''), String(picked.accountNo ?? existing?.accountNo ?? ''));
+  picked.subProductSource = 'CBS';
   if (!picked.relationshipOfficer) picked.relationshipOfficer = refs.branches.get(String(picked.branchId))?.manager ?? '';
   if (!existing) {
     Object.assign(picked, { installmentCredit: 0, interestSuspense: 0, peakDpd: 0, historicalClassification: 'Standard', classification: 'Standard', recoveryStatus: 'Regular Follow-up', collateralSummary: 'No collateral recorded', dpd: 0, overdue: 0, dueAmount: 0, outstanding: 0, totalClaim: 0, overdueInstallments: 0 });
@@ -75,7 +84,7 @@ export function LoanFormModal({ target, onClose, onSaved }: Props) {
   const refs = useRefs();
   const toast = useToast();
   const isEdit = target !== null && target !== 'new';
-  const defaults = useMemo<Record<string, unknown>>(() => (target === 'new' ? loanDefaults() : target ? (target as unknown as Record<string, unknown>) : {}), [target]);
+  const defaults = useMemo<Record<string, unknown>>(() => (target === 'new' ? loanDefaults() : target ? { ...(target as unknown as Record<string, unknown>), subProduct: resolveSubProduct(target) } : {}), [target]);
 
   const submit = (values: Record<string, unknown>) => {
     try {

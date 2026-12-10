@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore, type ReactNode } from 'react';
 import type { RolePersona, Role, User } from '../types';
 import { useCollection } from './useData';
-import { SESSION_KEY } from '../services/storage';
+import { readTabSessionRaw } from '../services/session';
 import {
   attemptLogin,
   hasModulePermission,
@@ -29,14 +29,11 @@ interface AuthState {
 const AuthContext = createContext<AuthState | null>(null);
 
 function subscribeSession(cb: () => void) {
+  // Tab-local session: only same-tab writes should refresh auth (not other tabs' role switches).
   window.addEventListener('ncc-session-change', cb);
-  window.addEventListener('storage', cb);
-  return () => {
-    window.removeEventListener('ncc-session-change', cb);
-    window.removeEventListener('storage', cb);
-  };
+  return () => window.removeEventListener('ncc-session-change', cb);
 }
-const snapshotSession = () => localStorage.getItem(SESSION_KEY);
+const snapshotSession = () => readTabSessionRaw();
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const raw = useSyncExternalStore(subscribeSession, snapshotSession);

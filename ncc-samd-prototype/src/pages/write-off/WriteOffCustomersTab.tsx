@@ -7,6 +7,8 @@ import { useCollection } from '../../hooks/useData';
 import { buildWriteOffCustomerRows, type WriteOffCustomerRow } from '../../services/writeOffEngine';
 import { formatBDT, formatDate } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
+import { resolveSubProduct, subProductFilterOptions } from '../../utils/subProduct';
 
 const STATUSES = ['Written Off', 'Approved', 'Under Review', 'Proposed', 'Rejected'];
 
@@ -113,6 +115,12 @@ export function WriteOffCustomersTab({
       ),
     },
     {
+      key: 'assignedRm',
+      header: 'RM',
+      accessor: (r) => r.rm?.name ?? '',
+      render: (r) => <span className="text-[11px]">{r.rm?.name ?? 'Unassigned'}</span>,
+    },
+    {
       key: 'status',
       header: 'Status',
       accessor: (r) => r.writeOff.status,
@@ -134,6 +142,13 @@ export function WriteOffCustomersTab({
       options: [...new Set(rows.map((r) => r.loan.product))].map((p) => ({ value: p, label: p })),
       accessor: (r) => r.loan.product,
     },
+    {
+      key: 'subProduct',
+      label: 'Sub-product',
+      options: subProductFilterOptions(rows.map((r) => r.loan)),
+      accessor: (r) => resolveSubProduct(r.loan),
+    },
+    assignedRmFilter(rms, (r) => r.loan.rmId),
   ];
 
   return (

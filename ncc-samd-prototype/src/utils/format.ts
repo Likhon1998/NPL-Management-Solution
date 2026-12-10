@@ -81,6 +81,44 @@ export function timeAgo(value: string): string {
   return formatDate(value);
 }
 
+/**
+ * Parse common CSV/Excel date strings into YYYY-MM-DD.
+ * Accepts YYYY-MM-DD, DD/MM/YYYY, DD-MM-YYYY, and MM/DD/YYYY when unambiguous.
+ * Bangladesh bank files usually use DD/MM/YYYY when Excel rewrites the cell.
+ */
+export function parseFlexibleDate(value?: string | null): string | null {
+  if (!value) return null;
+  const s = value.trim();
+  if (!s) return null;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) {
+    const d = new Date(`${s}T00:00:00`);
+    return Number.isNaN(d.getTime()) ? null : s;
+  }
+  const m = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);
+  if (!m) return null;
+  const a = Number(m[1]);
+  const b = Number(m[2]);
+  const y = Number(m[3]);
+  let day: number;
+  let month: number;
+  if (a > 12 && b <= 12) {
+    day = a;
+    month = b;
+  } else if (b > 12 && a <= 12) {
+    month = a;
+    day = b;
+  } else {
+    // Ambiguous (both ≤ 12): prefer DD/MM (BD bank convention)
+    day = a;
+    month = b;
+  }
+  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
+  const iso = `${y}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime()) || d.getFullYear() !== y || d.getMonth() + 1 !== month || d.getDate() !== day) return null;
+  return iso;
+}
+
 /** YYYY-MM-DD in local time */
 export function todayISO(): string {
   return dateToISO(new Date());
@@ -137,26 +175,25 @@ export function titleCase(s: string): string {
   return s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-/** Raw employee / account id number (no EID: prefix). */
+/** Raw employee / account id number, without EID:, NCC-, or NRB- prefixes. */
 export function employeeIdNumber(id?: string | null): string {
   return String(id ?? '')
     .trim()
+    .replace(/^EID:\s*/i, '')
+    .replace(/^(NCC|NRB)[-_\s]*/i, '')
     .replace(/^EID:\s*/i, '');
 }
 
 /**
  * Account / employee identity display: `EID: <id no>`.
- * Pass the raw id (e.g. NCC-1001); the EID: prefix is added here.
+ * Bank prefixes such as NCC- or NRB- are omitted.
  */
 export function formatEID(id?: string | null): string {
   const no = employeeIdNumber(id);
   return no ? `EID: ${no}` : '—';
 }
 
-/** Bank-aware EID label (NCC- → NRB- when bank is nrb). */
-export function displayEID(id?: string | null, bank: 'ncc' | 'nrb' = 'ncc'): string {
-  let no = employeeIdNumber(id);
-  if (!no) return '—';
-  if (bank === 'nrb') no = no.replace(/^NCC-/, 'NRB-');
-  return formatEID(no);
+/** EID label used across NCC and NRB views: `EID: <id no>`. */
+export function displayEID(id?: string | null, _bank: 'ncc' | 'nrb' = 'ncc'): string {
+  return formatEID(id);
 }

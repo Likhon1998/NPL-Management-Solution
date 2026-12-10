@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { CalendarPlus, Coins, Eye, Gavel, MoreHorizontal, Pencil, PauseCircle, PlayCircle, Plus, Trash2, UserCog, XCircle } from 'lucide-react';
+import { CalendarPlus, Coins, Eye, Gavel, MoreHorizontal, Pencil, PauseCircle, PlayCircle, Plus, Trash2, Undo2, UserCog, XCircle } from 'lucide-react';
 import type { LegalCase } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { PopoverMenu } from '../../components/common/PopoverMenu';
@@ -9,8 +9,12 @@ import { useAct, useConfirm } from '../../components/rm/ui';
 import { useLegalData } from '../../hooks/useModuleData';
 import { CASE_STAGES, CASE_STATUSES, CASE_TYPES, COURTS, DISTRICTS, summarizeCases, type CaseSummary } from '../../services/legalEngine';
 import { deleteLegalCase } from '../../services/legalOps';
+import { useStepBack } from '../../hooks/useStepBack';
+import { describeStepBack } from '../../services/workflowBack';
 import { formatBDT, formatDate, todayISO } from '../../utils/format';
 import { toOptions } from '../../utils/options';
+import { assignedRmFilter } from '../../utils/rmFilter';
+import { useRefs } from '../../hooks/useData';
 import { AssignLawyerModal, CaseFormModal, CostModal, DiaryEntryModal, HearingModal, useCaseStatusAction } from './LegalModals';
 
 type Row = CaseSummary & { id: string };
@@ -18,10 +22,12 @@ type Dialog = { kind: 'edit' | 'hearing' | 'assign' | 'cost' | 'diary'; c: Legal
 
 export function CaseListTab() {
   const d = useLegalData();
+  const refs = useRefs();
   const nav = useNavigate();
   const act = useAct();
   const confirm = useConfirm();
   const changeStatus = useCaseStatusAction();
+  const stepBack = useStepBack();
   const [params] = useSearchParams();
   const [dialog, setDialog] = useState<Dialog>(null);
   const today = todayISO();
@@ -33,6 +39,7 @@ export function CaseListTab() {
     { key: 'caseNo', header: 'Case number', width: '7rem', accessor: (r) => r.c.caseNo, render: (r) => <button className="truncate font-semibold text-navy-700 hover:underline" onClick={() => nav(`/legal/cases/${r.c.id}`)}>{r.c.caseNo}</button> },
     { key: 'loan', header: 'Loan account', width: '8.5rem', accessor: (r) => r.loan?.accountNo ?? '', render: (r) => <button className="truncate text-navy-700 hover:underline" onClick={() => nav(`/loan-monitoring/loans/${r.c.loanId}`)}>{r.loan?.accountNo}</button> },
     { key: 'borrower', header: 'Borrower', width: '10rem', accessor: (r) => r.customer?.name ?? '', render: (r) => <span className="line-clamp-2 font-medium text-slate-800">{r.customer?.name ?? ''}</span> },
+    { key: 'assignedRm', header: 'RM', width: '7rem', accessor: (r) => refs.rmName(r.loan?.rmId), render: (r) => <span className="line-clamp-2 text-[11px]">{r.loan?.rmId ? refs.rmName(r.loan.rmId) : 'Unassigned'}</span> },
     { key: 'court', header: 'Court', width: '8rem', accessor: (r) => r.c.court, render: (r) => <span className="line-clamp-2 text-xs">{r.c.court}</span> },
     { key: 'district', header: 'District', width: '7rem', accessor: (r) => r.c.district ?? '', render: (r) => <span className="truncate">{r.c.district ?? ''}</span> },
     { key: 'type', header: 'Case type', width: '6.5rem', accessor: (r) => r.c.caseType, render: (r) => <span className="truncate text-xs">{r.c.caseType}</span> },
@@ -52,6 +59,7 @@ export function CaseListTab() {
     { key: 'district', label: 'District', options: toOptions(DISTRICTS), accessor: (r) => r.c.district },
     { key: 'lawyer', label: 'Lawyer', options: lawyerOpts, accessor: (r) => r.c.lawyer },
     { key: 'hearing', label: 'Hearing', options: toOptions(['Overdue outcome', 'Next 7 days', 'None scheduled']), accessor: (r) => (r.hearingOverdue ? 'Overdue outcome' : r.c.nextHearingDate && (r.daysToHearing ?? 99) <= 7 && (r.daysToHearing ?? -1) >= 0 ? 'Next 7 days' : !r.c.nextHearingDate ? 'None scheduled' : undefined) },
+    assignedRmFilter(refs.rms.values(), (r) => r.loan?.rmId),
   ];
   const initial: Record<string, string> = {};
   ['status', 'stage', 'hearing', 'lawyer'].forEach((k) => params.get(k) && (initial[k] = params.get(k)!));
@@ -78,6 +86,8 @@ export function CaseListTab() {
           { label: 'Resume case', icon: <PlayCircle size={15} />, onClick: () => void changeStatus(c, 'Open'), hidden: c.status !== 'On Hold' },
           { label: 'Close case', icon: <XCircle size={15} />, onClick: () => void changeStatus(c, 'Closed'), hidden: !openCase },
           { label: 'Reopen case', icon: <PlayCircle size={15} />, onClick: () => void changeStatus(c, 'Open'), hidden: openCase },
+          { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('legalCaseStage', c.id), onClick: () => void stepBack('legalCaseStage', c.id, c.caseNo) },
+          { label: 'Step back status', icon: <Undo2 size={15} />, hidden: !describeStepBack('legalCaseStatus', c.id), onClick: () => void stepBack('legalCaseStatus', c.id, c.caseNo) },
           { label: 'Delete case', icon: <Trash2 size={15} />, onClick: () => void remove(c), danger: true },
         ]}
         trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label={`Actions for ${c.caseNo}`} onClick={toggle}><MoreHorizontal size={16} /></button>}

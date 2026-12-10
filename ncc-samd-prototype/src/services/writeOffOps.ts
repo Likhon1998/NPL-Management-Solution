@@ -2,6 +2,9 @@
  * Module 9 — Write-Off Management operations (VALIDATED + AUDITED) & Bulk CSV Upload.
  */
 import type {
+  Customer,
+  Loan,
+  LoanClassification,
   Recovery,
   WriteOff,
   WriteOffExpense,
@@ -10,16 +13,19 @@ import type {
   WriteOffFollowUpMethod,
   WriteOffFollowUpStatus,
   WriteOffImport,
+  WriteOffImportType,
 } from '../types';
-import { formatBDT, todayISO } from '../utils/format';
+import { formatBDT, parseFlexibleDate, todayISO } from '../utils/format';
 import { parseCsv, toCsv } from './cbsImport';
 import { assertAnyModulePermission, assertModulePermission } from './auth';
-import { calculateWriteOffRecovery } from './business';
+import { calculateOutstanding, calculateTotalClaim, calculateWriteOffRecovery } from './business';
 import { getParamNumber, getParamValue, getProvisionRate } from './derived';
 import { applyRecoveryEffect, updateLoanAndRefreshRelatedData } from './loanService';
 import { createAuditLog, createRecord, pushNotification, removeRecord, updateRecord } from './repository';
 import { getActor } from './session';
 import { getAll, getItem } from './storage';
+
+export type { WriteOffImportType };
 
 const PAYMENT_MODES: Recovery['mode'][] = ['Cash', 'Cheque', 'Bank Transfer', 'Auto-debit', 'Mobile Banking'];
 
@@ -191,9 +197,35 @@ export function updateWriteOffFollowUpStatus(id: string, status: WriteOffFollowU
 }
 
 /* ------------------------------------------------------------------ */
-/* Write-Off Bulk Upload (Simulated CSV Import)                        */
+/* Write-Off Loan Bulk Upload (bank template + supporting CSV types)   */
 /* ------------------------------------------------------------------ */
-export type WriteOffImportType = 'Write-Off Payments' | 'Write-Off Proposals';
+
+/** Official bank-issued layout for manual write-off loan register upload. */
+export const BANK_WO_LOAN_TEMPLATE = {
+  code: 'SAM-WO-LOAN-BULK-v1',
+  name: 'Bank Write-Off Loan Upload Template',
+  version: '1.0',
+  fileName: 'Bank_WriteOff_Loan_Upload_Template_v1.csv',
+  issuedBy: 'Special Asset Management Division',
+} as const;
+
+export const WO_LOAN_DATA_COLS = [
+  'AccountNo',
+  'CIF',
+  'BorrowerName',
+  'BranchCode',
+  'Product',
+  'WriteOffDate',
+  'WriteOffAmount',
+  'PrincipalOutstanding',
+  'InterestSuspense',
+  'ProvisionHeld',
+  'Classification',
+  'BoardRef',
+  'Reason',
+  'Phone',
+  'Address',
+] as const;
 
 export const WO_PAYMENT_COLS = ['AccountNo', 'Date', 'TransactionMethod', 'AmountRecovered', 'Reference', 'Remarks'] as const;
 export const WO_PROPOSAL_COLS = ['AccountNo', 'ProposedDate', 'ProposedAmount', 'InterestSuspense', 'ProvisionHeld', 'Reason', 'BoardRef'] as const;
@@ -206,6 +238,11 @@ export interface WoCsvRowValidation {
   raw: Record<string, string>;
   writeOffId?: string;
   loanId?: string;
+  customerId?: string;
+  /** Row will create customer/loan when AccountNo is not already in the system */
+  willCreateLoan?: boolean;
+  /** Already written off — counted valid but skipped on apply */
+  alreadyWrittenOff?: boolean;
 }
 
 export interface WoCsvValidation {
@@ -215,9 +252,38 @@ export interface WoCsvValidation {
   rows: WoCsvRowValidation[];
   validRows: number;
   failedRows: number;
+  templateCode?: string;
+}
+
+function requiredCols(type: WriteOffImportType): string[] {
+  if (type === 'Write-Off Loan Data') return [...WO_LOAN_DATA_COLS];
+  if (type === 'Write-Off Payments') return [...WO_PAYMENT_COLS];
+  return [...WO_PROPOSAL_COLS];
 }
 
 export function buildWriteOffCsvTemplate(type: WriteOffImportType): string {
+  if (type === 'Write-Off Loan Data') {
+    return toCsv([
+      [...WO_LOAN_DATA_COLS],
+      [
+        'WO-MAN-00001',
+        'CIF-WO-90001',
+        'Sample Trading Ltd',
+        '',
+        'Term Loan',
+        todayISO(),
+        1250000,
+        1100000,
+        85000,
+        1250000,
+        'Bad/Loss',
+        'BRC-2026/WO-01',
+        'Manual write-off per Board approved register',
+        '01700000001',
+        'Motijheel, Dhaka',
+      ],
+    ]);
+  }
   if (type === 'Write-Off Payments') {
     return toCsv([
       [...WO_PAYMENT_COLS],
@@ -232,8 +298,56 @@ export function buildWriteOffCsvTemplate(type: WriteOffImportType): string {
 
 export function buildWriteOffSampleCsv(type: WriteOffImportType): string {
   const loans = getAll('loans');
+  const customers = getAll('customers');
+  const branches = getAll('branches');
   const wos = getAll('write_offs');
   const today = todayISO();
+
+  if (type === 'Write-Off Loan Data') {
+    const rows: (string | number)[][] = [[...WO_LOAN_DATA_COLS]];
+    const live = loans.filter((l) => ['Active', 'In Litigation', 'Rescheduled'].includes(l.status) && l.dpd >= 180).slice(0, 2);
+    live.forEach((l, idx) => {
+      const c = customers.find((x) => x.id === l.customerId);
+      const b = branches.find((x) => x.id === l.branchId);
+      rows.push([
+        l.accountNo,
+        c?.cif ?? `CIF-${l.accountNo}`,
+        c?.name ?? 'Borrower',
+        b?.code ?? '',
+        l.product,
+        today,
+        l.outstanding,
+        l.principalOutstanding,
+        l.interestSuspense,
+        Math.round(l.outstanding * (getProvisionRate(l.classification) / 100)) || l.outstanding,
+        l.classification === 'Standard' || l.classification === 'SMA' ? 'Bad/Loss' : l.classification,
+        `BRC-BULK-WO/${idx + 1}`,
+        'Bulk upload from bank write-off loan register',
+        c?.phone ?? '',
+        c?.address ?? '',
+      ]);
+    });
+    // New account row (not in system) — demonstrates create-into-system path
+    rows.push([
+      'WO-NEW-BULK-01',
+      'CIF-NEW-88001',
+      'Manual Bulk Borrower Ltd',
+      branches[0]?.code ?? '',
+      'Term Loan',
+      today,
+      875000,
+      800000,
+      45000,
+      875000,
+      'Bad/Loss',
+      'BRC-NEW-01',
+      'Manual write-off loan data not previously in SAM',
+      '01800000999',
+      'Gulshan, Dhaka',
+    ]);
+    rows.push(['NCC-INVALID-999', '', '', '', '', today, 10000, 10000, 0, 10000, 'Bad/Loss', '', 'Missing CIF/name test', '', '']);
+    return toCsv(rows);
+  }
 
   if (type === 'Write-Off Payments') {
     const written = wos.filter((w) => w.status === 'Written Off');
@@ -242,10 +356,9 @@ export function buildWriteOffSampleCsv(type: WriteOffImportType): string {
       const loan = loans.find((l) => l.id === w.loanId);
       if (!loan) return;
       const stats = calculateWriteOffRecovery(w, getAll('recoveries'));
-      const amt = Math.max(5000, Math.min(stats.remaining, Math.round(w.proposedAmount * 0.02 / 1000) * 1000 || 15000));
+      const amt = Math.max(5000, Math.min(stats.remaining, Math.round((w.proposedAmount * 0.02) / 1000) * 1000 || 15000));
       rows.push([loan.accountNo, today, idx % 2 === 0 ? 'Bank Transfer' : 'Cash', amt, `BULK-PWO-${idx + 1}`, 'Simulated bulk write-off recovery']);
     });
-    // Add 1 deliberately invalid row so validation feedback is visible
     rows.push(['NCC-INVALID-999', today, 'Cash', 10000, 'BULK-ERR-1', 'Unknown account test row']);
     return toCsv(rows);
   }
@@ -258,7 +371,6 @@ export function buildWriteOffSampleCsv(type: WriteOffImportType): string {
     rows.push([l.accountNo, today, l.outstanding, l.interestSuspense, l.outstanding, 'Long-standing Bad/Loss account (bulk upload)', `BRC-BULK-2026/${idx + 1}`]);
   });
   if (rows.length === 1) {
-    // Fallback valid-format row if no eligible loan remains
     const anyLive = loans.find((l) => l.status === 'Active' && l.dpd < minDpd);
     if (anyLive) rows.push([anyLive.accountNo, today, anyLive.outstanding, anyLive.interestSuspense, anyLive.outstanding, 'DPD below threshold test', 'BRC-TEST']);
   }
@@ -266,18 +378,109 @@ export function buildWriteOffSampleCsv(type: WriteOffImportType): string {
   return toCsv(rows);
 }
 
+const CLASSIFICATIONS: LoanClassification[] = ['Standard', 'SMA', 'Sub-Standard', 'Doubtful', 'Bad/Loss'];
+
+function validateLoanDataRow(
+  raw: Record<string, string>,
+  row: number,
+  loanByAcct: Map<string, Loan>,
+  wos: WriteOff[],
+  today: string,
+): WoCsvRowValidation {
+  const acct = (raw.AccountNo ?? '').toUpperCase();
+  if (!acct) return { row, accountNo: '—', valid: false, message: 'AccountNo is required.', raw };
+
+  const date = parseFlexibleDate(raw.WriteOffDate);
+  if (!date || date > today) {
+    return {
+      row,
+      accountNo: acct,
+      valid: false,
+      message: `Invalid WriteOffDate "${raw.WriteOffDate || 'blank'}" (use YYYY-MM-DD or DD/MM/YYYY, not future).`,
+      raw,
+    };
+  }
+  raw.WriteOffDate = date;
+  const amt = Number(raw.WriteOffAmount);
+  if (!Number.isFinite(amt) || amt <= 0) {
+    return { row, accountNo: acct, valid: false, message: 'WriteOffAmount must be > 0.', raw };
+  }
+  if (!raw.Reason?.trim()) {
+    return { row, accountNo: acct, valid: false, message: 'Reason is required.', raw };
+  }
+  if (!raw.BoardRef?.trim()) {
+    return { row, accountNo: acct, valid: false, message: 'BoardRef is required (bank write-off authority reference).', raw };
+  }
+  const cls = (raw.Classification || 'Bad/Loss') as LoanClassification;
+  if (!CLASSIFICATIONS.includes(cls)) {
+    return { row, accountNo: acct, valid: false, message: `Invalid Classification "${raw.Classification}".`, raw };
+  }
+
+  const loan = loanByAcct.get(acct);
+  if (loan) {
+    const existing = wos.find((w) => w.loanId === loan.id && w.status === 'Written Off');
+    if (existing || loan.status === 'Written Off') {
+      return {
+        row,
+        accountNo: acct,
+        valid: true,
+        message: `Already Written Off — skip (${existing?.id ?? loan.id})`,
+        raw,
+        loanId: loan.id,
+        writeOffId: existing?.id,
+        alreadyWrittenOff: true,
+      };
+    }
+    if (wos.some((w) => w.loanId === loan.id && w.status !== 'Rejected' && w.status !== 'Written Off')) {
+      return { row, accountNo: acct, valid: false, message: 'Account already has an open write-off proposal — resolve it first.', raw, loanId: loan.id };
+    }
+    return {
+      row,
+      accountNo: acct,
+      valid: true,
+      message: `Load write-off loan data on existing account (${formatBDT(amt)}) → Written Off`,
+      raw,
+      loanId: loan.id,
+      customerId: loan.customerId,
+    };
+  }
+
+  if (!raw.CIF?.trim() || !raw.BorrowerName?.trim()) {
+    return {
+      row,
+      accountNo: acct,
+      valid: false,
+      message: 'New write-off loan requires CIF and BorrowerName (account not in system).',
+      raw,
+      willCreateLoan: true,
+    };
+  }
+  return {
+    row,
+    accountNo: acct,
+    valid: true,
+    message: `Create loan + write-off in system (${raw.BorrowerName}, ${formatBDT(amt)})`,
+    raw,
+    willCreateLoan: true,
+  };
+}
+
 export function validateWriteOffCsv(text: string, fileName: string, importType: WriteOffImportType): WoCsvValidation {
   const fileErrors: string[] = [];
-  if (!fileName.toLowerCase().endsWith('.csv')) fileErrors.push('Only .csv files are accepted in this prototype.');
+  if (!fileName.toLowerCase().endsWith('.csv')) fileErrors.push('Only .csv files are accepted (bank template format).');
   const grid = parseCsv(text);
   if (grid.length < 2) {
     return { importType, fileName, fileErrors: [...fileErrors, 'CSV must contain a header row and at least one data row.'], rows: [], validRows: 0, failedRows: 0 };
   }
   const headers = grid[0];
-  const required = importType === 'Write-Off Payments' ? [...WO_PAYMENT_COLS] : [...WO_PROPOSAL_COLS];
+  const required = requiredCols(importType);
   const missing = required.filter((c) => !headers.includes(c));
   if (missing.length) {
-    fileErrors.push(`Missing required column(s): ${missing.join(', ')}`);
+    fileErrors.push(
+      importType === 'Write-Off Loan Data'
+        ? `File does not match bank template ${BANK_WO_LOAN_TEMPLATE.code}. Missing column(s): ${missing.join(', ')}`
+        : `Missing required column(s): ${missing.join(', ')}`,
+    );
   }
 
   const loans = getAll('loans');
@@ -293,8 +496,13 @@ export function validateWriteOffCsv(text: string, fileName: string, importType: 
     const raw: Record<string, string> = {};
     headers.forEach((h, idx) => (raw[h] = (cells[idx] ?? '').trim()));
     const acct = raw.AccountNo ?? '';
-    const loan = loanByAcct.get(acct.toUpperCase());
 
+    if (importType === 'Write-Off Loan Data') {
+      rows.push(validateLoanDataRow(raw, i, loanByAcct, wos, today));
+      continue;
+    }
+
+    const loan = loanByAcct.get(acct.toUpperCase());
     if (!acct || !loan) {
       rows.push({ row: i, accountNo: acct || '—', valid: false, message: `Loan account "${acct || 'blank'}" not found.`, raw });
       continue;
@@ -306,11 +514,12 @@ export function validateWriteOffCsv(text: string, fileName: string, importType: 
         rows.push({ row: i, accountNo: acct, valid: false, message: `Account ${acct} does not have an executed Written Off record.`, raw });
         continue;
       }
-      const date = raw.Date;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) {
-        rows.push({ row: i, accountNo: acct, valid: false, message: `Invalid or future Date "${date}" (expected YYYY-MM-DD).`, raw });
+      const date = parseFlexibleDate(raw.Date);
+      if (!date || date > today) {
+        rows.push({ row: i, accountNo: acct, valid: false, message: `Invalid or future Date "${raw.Date}" (use YYYY-MM-DD or DD/MM/YYYY).`, raw });
         continue;
       }
+      raw.Date = date;
       const woDate = wo.approvalDate ?? wo.proposedDate;
       if (date < woDate) {
         rows.push({ row: i, accountNo: acct, valid: false, message: `Payment date ${date} precedes write-off date ${woDate}.`, raw });
@@ -345,11 +554,12 @@ export function validateWriteOffCsv(text: string, fileName: string, importType: 
         rows.push({ row: i, accountNo: acct, valid: false, message: `Account already has an active write-off proposal.`, raw });
         continue;
       }
-      const date = raw.ProposedDate;
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today) {
-        rows.push({ row: i, accountNo: acct, valid: false, message: `Invalid ProposedDate "${date}".`, raw });
+      const date = parseFlexibleDate(raw.ProposedDate);
+      if (!date || date > today) {
+        rows.push({ row: i, accountNo: acct, valid: false, message: `Invalid ProposedDate "${raw.ProposedDate}" (use YYYY-MM-DD or DD/MM/YYYY).`, raw });
         continue;
       }
+      raw.ProposedDate = date;
       const amt = Number(raw.ProposedAmount);
       if (!Number.isFinite(amt) || amt <= 0 || amt > loan.outstanding) {
         rows.push({ row: i, accountNo: acct, valid: false, message: `ProposedAmount must be between 1 and ${formatBDT(loan.outstanding)}.`, raw });
@@ -370,7 +580,169 @@ export function validateWriteOffCsv(text: string, fileName: string, importType: 
     rows,
     validRows: rows.filter((r) => r.valid).length,
     failedRows: rows.filter((r) => !r.valid).length,
+    templateCode: importType === 'Write-Off Loan Data' ? BANK_WO_LOAN_TEMPLATE.code : undefined,
   };
+}
+
+function resolveBranchId(branchCode: string): string {
+  const branches = getAll('branches');
+  if (branchCode) {
+    const hit = branches.find((b) => b.code.toUpperCase() === branchCode.toUpperCase() || b.id === branchCode);
+    if (hit) return hit.id;
+  }
+  return branches[0]?.id ?? '';
+}
+
+function upsertCustomerForBulk(raw: Record<string, string>, branchId: string): Customer {
+  const cif = raw.CIF.trim().toUpperCase();
+  const existing = getAll('customers').find((c) => c.cif.toUpperCase() === cif);
+  if (existing) {
+    return updateRecord(
+      'customers',
+      existing.id,
+      {
+        name: raw.BorrowerName || existing.name,
+        phone: raw.Phone || existing.phone,
+        address: raw.Address || existing.address,
+      },
+      { silent: true },
+    )!;
+  }
+  return createRecord(
+    'customers',
+    {
+      cif,
+      borrowerType: 'Corporate',
+      name: raw.BorrowerName,
+      businessName: raw.BorrowerName,
+      businessType: 'Other',
+      nid: `NID-${cif.slice(-8)}`,
+      tin: `TIN-${cif.slice(-8)}`,
+      phone: raw.Phone || '01700000000',
+      email: `${cif.toLowerCase().replace(/[^a-z0-9]/g, '')}@bulk.wo.test`,
+      address: raw.Address || 'Address on bank write-off register',
+      district: 'Dhaka',
+      division: 'Dhaka',
+      branchId,
+      riskGrade: 'Critical',
+      kycStatus: 'Pending Review',
+    } satisfies Partial<Customer>,
+    { action: 'WO_BULK_CREATE', description: `Customer ${cif} created from bank write-off loan upload` },
+  );
+}
+
+function createWrittenOffLoanFromBulk(raw: Record<string, string>, customerId: string, branchId: string): Loan {
+  const principal = Number(raw.PrincipalOutstanding) || Number(raw.WriteOffAmount);
+  const suspense = Number(raw.InterestSuspense) || 0;
+  const woAmt = Number(raw.WriteOffAmount);
+  const cls = (raw.Classification || 'Bad/Loss') as LoanClassification;
+  const product = raw.Product || 'Term Loan';
+  const rms = getAll('rms').filter((r) => r.branchId === branchId);
+  const rm = rms[0] ?? getAll('rms')[0];
+  const branch = getItem('branches', branchId);
+  const date = raw.WriteOffDate;
+  const draft: Partial<Loan> = {
+    accountNo: raw.AccountNo.toUpperCase(),
+    customerId,
+    branchId,
+    rmId: rm?.id ?? '',
+    product,
+    sanctionDate: date,
+    maturityDate: date,
+    sanctionAmount: woAmt,
+    disbursementAmount: woAmt,
+    disbursementDate: date,
+    principalOutstanding: principal,
+    interest: Math.max(0, woAmt - principal),
+    penalInterest: 0,
+    charges: 0,
+    interestSuspense: suspense,
+    unappliedInterest: 0,
+    interestRate: 9,
+    tenureMonths: 60,
+    emi: Math.round(woAmt / 60),
+    installmentFrequency: 'Monthly',
+    installmentCredit: 0,
+    classification: cls,
+    peakDpd: 999,
+    historicalClassification: cls,
+    status: 'Written Off',
+    recoveryStatus: 'Under Legal Action',
+    collateralSummary: 'Loaded via bank write-off bulk upload',
+    relationshipOfficer: branch?.manager ?? '',
+    monitoringOfficerId: '',
+    outstanding: 0,
+    overdue: 0,
+    dueAmount: 0,
+    totalClaim: 0,
+    dpd: 0,
+    overdueInstallments: 0,
+  };
+  const outstanding = calculateOutstanding(draft as Loan);
+  const totalClaim = calculateTotalClaim({ ...(draft as Loan), outstanding } as Loan);
+  draft.outstanding = outstanding;
+  draft.totalClaim = totalClaim;
+  draft.overdue = outstanding;
+  return createRecord('loans', draft, {
+    action: 'WO_BULK_CREATE',
+    description: `Loan ${draft.accountNo} created from bank write-off loan upload`,
+  });
+}
+
+function applyWriteOffLoanDataRow(r: WoCsvRowValidation, actorName: string): void {
+  if (r.alreadyWrittenOff) return;
+  const raw = r.raw;
+  const woAmt = Number(raw.WriteOffAmount);
+  const suspense = Number(raw.InterestSuspense) || 0;
+  const provision = Number(raw.ProvisionHeld) || woAmt;
+  const date = raw.WriteOffDate;
+  const cls = (raw.Classification || 'Bad/Loss') as LoanClassification;
+
+  let loanId = r.loanId;
+  if (r.willCreateLoan) {
+    const branchId = resolveBranchId(raw.BranchCode);
+    if (!branchId) throw new Error('No branch available to attach new write-off loan.');
+    const cust = upsertCustomerForBulk(raw, branchId);
+    const loan = createWrittenOffLoanFromBulk(raw, cust.id, branchId);
+    loanId = loan.id;
+  } else if (loanId) {
+    const loan = getItem('loans', loanId);
+    if (!loan) throw new Error('Loan not found.');
+    const principal = Number(raw.PrincipalOutstanding) || loan.principalOutstanding;
+    updateLoanAndRefreshRelatedData(
+      loan.id,
+      {
+        status: 'Written Off',
+        principalOutstanding: principal,
+        interestSuspense: suspense || loan.interestSuspense,
+        classification: cls,
+        historicalClassification: cls,
+        recoveryStatus: 'Under Legal Action',
+      },
+      { action: 'WO_BULK_LOAD', description: `Loan ${loan.accountNo} marked Written Off via bank bulk upload` },
+    );
+  }
+  if (!loanId) throw new Error('Could not resolve loan for write-off row.');
+
+  createRecord(
+    'write_offs',
+    {
+      loanId,
+      proposedAmount: woAmt,
+      interestSuspense: suspense,
+      provisionHeld: provision,
+      targetRecoveryAmount: Math.round(woAmt * 0.25),
+      reason: raw.Reason,
+      proposedDate: date,
+      proposedBy: actorName,
+      status: 'Written Off',
+      approver: actorName,
+      approvalDate: date,
+      approvalRemarks: `Loaded from bank template ${BANK_WO_LOAN_TEMPLATE.code}`,
+      boardRef: raw.BoardRef,
+    },
+    { action: 'WO_BULK_LOAD', description: `Write-off loan data loaded for ${r.accountNo}` },
+  );
 }
 
 export function applyWriteOffBulkImport(validation: WoCsvValidation): WriteOffImport {
@@ -409,9 +781,17 @@ export function applyWriteOffBulkImport(validation: WoCsvValidation): WriteOffIm
   }
 
   let applied = 0;
+  let skipped = 0;
   for (const r of validation.rows.filter((x) => x.valid)) {
     try {
-      if (validation.importType === 'Write-Off Payments' && r.writeOffId) {
+      if (validation.importType === 'Write-Off Loan Data') {
+        if (r.alreadyWrittenOff) {
+          skipped += 1;
+          continue;
+        }
+        applyWriteOffLoanDataRow(r, actor.name);
+        applied += 1;
+      } else if (validation.importType === 'Write-Off Payments' && r.writeOffId) {
         recordWriteOffPayment({
           writeOffId: r.writeOffId,
           date: r.raw.Date,
@@ -447,7 +827,10 @@ export function applyWriteOffBulkImport(validation: WoCsvValidation): WriteOffIm
   }
 
   const status: WriteOffImport['status'] = errors.length > 0 ? 'Completed with errors' : 'Completed';
-  const remarks = `Simulated ${validation.importType} import: ${applied} applied, ${errors.length} skipped.`;
+  const remarks =
+    validation.importType === 'Write-Off Loan Data'
+      ? `Bank template ${BANK_WO_LOAN_TEMPLATE.code}: ${applied} write-off loan(s) loaded, ${skipped} already written off, ${errors.length} error(s).`
+      : `${validation.importType} import: ${applied} applied, ${errors.length} skipped.`;
   const rec = createRecord(
     'write_off_imports',
     {
@@ -462,6 +845,7 @@ export function applyWriteOffBulkImport(validation: WoCsvValidation): WriteOffIm
       status,
       errors,
       remarks,
+      templateCode: validation.templateCode,
     },
     { silent: true },
   );

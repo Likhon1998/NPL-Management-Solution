@@ -1,9 +1,10 @@
-﻿import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, Filter } from 'lucide-react';
 import type { Option } from '../../types';
 import { SearchInput } from '../common/SearchInput';
 import { SearchableSelect } from '../common/SearchableSelect';
 import { DateRangeFilter, inRange, type DateRange } from '../common/DateRangeFilter';
+import { inMonth, MonthFilter, monthsFrom } from '../common/MonthFilter';
 import { ExportMenu } from '../common/ExportMenu';
 import { EmptyState } from '../common/States';
 import { cn } from '../../utils/cn';
@@ -36,6 +37,8 @@ export interface FilterDef<T> {
   label: string;
   options: Option[];
   accessor: (row: T) => string | undefined;
+  /** Optional custom match, used when one row can belong to more than one filter value. */
+  match?: (row: T, value: string) => boolean;
 }
 
 interface DataTableProps<T extends { id: string }> {
@@ -43,6 +46,8 @@ interface DataTableProps<T extends { id: string }> {
   columns: Column<T>[];
   filters?: FilterDef<T>[];
   dateFilter?: { label: string; accessor: (row: T) => string | undefined };
+  /** Month selector (YYYY-MM) applied to the same date used by the history view */
+  monthFilter?: { label?: string; accessor: (row: T) => string | undefined };
   searchPlaceholder?: string;
   pageSize?: number;
   onRowClick?: (row: T) => void;
@@ -94,6 +99,7 @@ export function DataTable<T extends { id: string }>({
   columns,
   filters = [],
   dateFilter,
+  monthFilter,
   searchPlaceholder = 'Search records…',
   pageSize: initialPageSize = 10,
   onRowClick,
@@ -115,6 +121,8 @@ export function DataTable<T extends { id: string }>({
   const [query, setQuery] = useState('');
   const [filterValues, setFilterValues] = useState<Record<string, string>>(initialFilters ?? {});
   const [range, setRange] = useState<DateRange>({ from: '', to: '' });
+  const [month, setMonth] = useState('');
+  const monthOptions = useMemo(() => (monthFilter ? monthsFrom(data.map((row) => monthFilter.accessor(row))) : []), [data, monthFilter]);
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(defaultSort ?? null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize);
@@ -126,12 +134,7 @@ export function DataTable<T extends { id: string }>({
     return data.filter((row) => {
       for (const f of filters) {
         const fv = filterValues[f.key];
-        if (fv && f.accessor(row) !== fv) return false;
-      }
-      if (dateFilter && !inRange(dateFilter.accessor(row), range)) return false;
-      if (q) {
-        const hay = (searchText ? searchText(row) : columnsResolved.map((c) => String(valueOf(c, row) ?? '')).join(' ')).toLowerCase();
-        if (!hay.includes(q) && (searchText || !row.id.toLowerCase().includes(q))) return false;
+        if (fv && (f.match ? !f.match(row, fv) : f.accessor(row) !== fv)) return false;
       }
       return true;
     });
@@ -140,11 +143,15 @@ export function DataTable<T extends { id: string }>({
   const sorted = useMemo(() => {
     if (!sort) return filtered;
     const col = columnsResolved.find((c) => c.key === sort.key);
-    if (!col) return filtered;
     const dir = sort.dir === 'asc' ? 1 : -1;
+    const read = (row: T) => {
+      if (col) return valueOf(col, row);
+      const raw = (row as Record<string, unknown>)[sort.key];
+      return raw as string | number | boolean | null | undefined;
+    };
     return [...filtered].sort((a, b) => {
-      const va = valueOf(col, a);
-      const vb = valueOf(col, b);
+      const va = read(a);
+      const vb = read(b);
       if (va == null && vb == null) return 0;
       if (va == null) return 1;
       if (vb == null) return -1;

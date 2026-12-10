@@ -8,16 +8,18 @@
  *  - corrupted / hand-edited LocalStorage is detected at start-up and repaired (see initializeDatabase);
  *  - import is validated first and applied atomically (rolled back if a write fails).
  */
-import type { BaseEntity, CollectionMap, CollectionName } from '../types';
+import type { BaseEntity, CollectionMap, CollectionName, Loan } from '../types';
 import { COLLECTION_NAMES } from '../data/collections';
 import { buildSeedData } from '../data/seed';
 import { runIntegrityChecks, type IntegrityReport } from './integrity';
+import { clearWorkflowTrail } from './workflowTrail';
 import { todayISO } from '../utils/format';
+import { assignSubProduct } from '../utils/subProduct';
 
 /** Key namespace version (kept so existing keys stay recognisable). */
 export const DB_VERSION = 1;
 /** Data-shape version. Bump when seed/record structure changes – older local data is migrated by a clean re-seed. */
-export const SCHEMA_VERSION = 17;
+export const SCHEMA_VERSION = 27;
 export const STORAGE_PREFIX = `ncc_lrs_v${DB_VERSION}_`;
 const META_KEY = `${STORAGE_PREFIX}meta`;
 const REPORT_KEY = `${STORAGE_PREFIX}startup_report`;
@@ -92,7 +94,8 @@ export function getItem<K extends CollectionName>(collection: K, id: string): Co
 export function setItem<K extends CollectionName>(collection: K, item: CollectionMap[K]): CollectionMap[K] {
   const all = getAll(collection);
   const idx = all.findIndex((r) => r.id === item.id);
-  const next = idx >= 0 ? all.map((r, i) => (i === idx ? item : r)) : [...all, item];
+  // New records go first so every table shows the latest entry on page 1.
+  const next = idx >= 0 ? all.map((r, i) => (i === idx ? item : r)) : [item, ...all];
   setAll(collection, next);
   return item;
 }
@@ -228,6 +231,31 @@ export function getStartupReport(): StartupReport | null {
   return lastReport;
 }
 
+/** Fill missing CBS sub-product names on stored loans without changing the schema version. */
+function backfillLoanSubProducts() {
+  const raw = localStorage.getItem(storageKey('loans'));
+  if (!raw) return;
+  try {
+    const loans = JSON.parse(raw) as Loan[];
+    if (!Array.isArray(loans)) return;
+    let changed = false;
+    const next = loans.map((loan) => {
+      if (!loan || typeof loan !== 'object' || String(loan.subProduct ?? '').trim()) return loan;
+      changed = true;
+      return {
+        ...loan,
+        subProduct: assignSubProduct(String(loan.product ?? ''), String(loan.accountNo || loan.id || '')),
+        subProductSource: loan.subProductSource ?? 'CBS catalogue',
+      };
+    });
+    if (!changed) return;
+    localStorage.setItem(storageKey('loans'), JSON.stringify(next));
+    cache.delete('loans');
+  } catch {
+    /* leave damaged loan data for the existing health check */
+  }
+}
+
 function seedMissing(): CollectionName[] {
   const missing = COLLECTION_NAMES.filter((c) => localStorage.getItem(storageKey(c)) === null);
   if (!missing.length) return [];
@@ -294,6 +322,7 @@ export function initializeDatabase(): StartupReport {
 
   cache.clear();
   let seeded = seedMissing();
+  backfillLoanSubProducts();
   if (!hadData && action === 'ok') action = 'fresh-seed';
   const keepSeededAt = action === 'ok' || action === 'repaired' ? meta?.seededAt : undefined;
 
@@ -311,6 +340,7 @@ export function initializeDatabase(): StartupReport {
       wipeSampleKeys();
       cache.clear();
       seeded = seedMissing();
+      backfillLoanSubProducts();
       action = 'reset';
       writeMeta();
     } else {
@@ -336,6 +366,7 @@ export function initializeDatabase(): StartupReport {
 export function resetSampleData(): void {
   wipeSampleKeys();
   const seeded = seedMissing();
+  backfillLoanSubProducts();
   localStorage.setItem(META_KEY, JSON.stringify({ version: DB_VERSION, schemaVersion: SCHEMA_VERSION, seededAt: new Date().toISOString() }));
   lastReport = { at: new Date().toISOString(), action: 'reset', details: ['data was reset to the original fictional seed.'], seeded };
   try {
@@ -418,8 +449,10 @@ export function importAllData(payload: unknown): { imported: number; reseeded: C
     emit();
     throw new Error(`Import failed and was rolled back (${err instanceof Error ? err.message : 'storage error'}).`);
   }
+  clearWorkflowTrail();
   cache.clear();
   const reseeded = seedMissing();
+  backfillLoanSubProducts();
   cache.clear();
   emit();
   return { imported: accepted.size, reseeded, integrity };

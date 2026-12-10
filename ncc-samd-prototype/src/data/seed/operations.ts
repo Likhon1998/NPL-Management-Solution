@@ -232,6 +232,16 @@ export function buildOperations(inp: OpsInput): OpsSeed {
     }
   }
 
+  // Guarantee day-wise PTP reminder has visible "due today" sample rows for supervisors.
+  ptps
+    .filter((p) => p.status === 'Pending')
+    .slice(0, 5)
+    .forEach((p, idx) => {
+      p.promisedDate = TODAY;
+      p.remarks = `${p.remarks || ''} | Day-wise reminder sample (due today)`.trim();
+      if (idx < 2) p.promisedAmount = Math.max(p.promisedAmount, 75_000 + idx * 25_000);
+    });
+
   /* ------------------------ settlement / write-off / restructuring ------------------------ */
   // Settlement proposals (12)
   const settlements: Settlement[] = [];
