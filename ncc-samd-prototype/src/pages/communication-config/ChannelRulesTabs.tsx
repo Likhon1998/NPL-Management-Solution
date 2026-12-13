@@ -18,7 +18,11 @@ import { BotRuleModal, EmailRuleModal, SmsRuleModal, TestRuleModal } from './Rul
 import { BANKS, getBank } from '../../theme/bankTheme';
 
 const senderFallback = (short = false) => (short ? `${BANKS[getBank()].legal}` : `${BANKS[getBank()].legal} Recovery`);
-const replyFallback = () => `recovery@${getBank() === 'nrb' ? 'nrbbank' : 'nccbank'}.test`;
+const replyFallback = () => {
+  const id = getBank();
+  const host = id === 'nrb' ? 'nrbbank' : id === 'asia' ? 'bankasia' : 'nccbank';
+  return `recovery@${host}.test`;
+};
 
 /* ============================================================================
  * 1. SMS Rule Configuration Tab

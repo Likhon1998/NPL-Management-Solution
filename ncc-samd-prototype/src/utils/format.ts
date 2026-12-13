@@ -193,7 +193,7 @@ export function formatEID(id?: string | null): string {
   return no ? `EID: ${no}` : '—';
 }
 
-/** EID label used across NCC and NRB views: `EID: <id no>`. */
-export function displayEID(id?: string | null, _bank: 'ncc' | 'nrb' = 'ncc'): string {
+/** EID label used across bank formats: `EID: <id no>`. */
+export function displayEID(id?: string | null, _bank: 'ncc' | 'nrb' | 'asia' = 'ncc'): string {
   return formatEID(id);
 }

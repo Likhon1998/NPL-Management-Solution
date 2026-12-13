@@ -11,9 +11,11 @@ import { useBank } from '../../theme/bankTheme';
 
 const CHART_COLORS = ['#173a74', '#0ea5e9', '#10b981', '#f59e0b', '#8b5cf6', '#ef4444'];
 const NRB_CHART_COLORS = ['#004a90', '#e31937', '#0b4d80', '#0080ff', '#901d2e', '#8eb4d4'];
+const ASIA_CHART_COLORS = ['#1b498a', '#e65636', '#2162af', '#f89721', '#002a64', '#7aa3d4'];
 
 export function WriteOffDashboardTab({ onOpenTab }: { onOpenTab: (tab: string) => void }) {
-  const palette = useBank().id === 'nrb' ? NRB_CHART_COLORS : CHART_COLORS;
+  const bankId = useBank().id;
+  const palette = bankId === 'nrb' ? NRB_CHART_COLORS : bankId === 'asia' ? ASIA_CHART_COLORS : CHART_COLORS;
   const writeOffs = useCollection('write_offs');
   const loans = useCollection('loans');
   const customers = useCollection('customers');

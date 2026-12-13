@@ -25,7 +25,12 @@ import { daysBetween, formatBDT } from '../utils/format';
 import { isLiveLoan } from './derived';
 import { BANKS, getBank } from '../theme/bankTheme';
 
-const bnBank = () => (getBank() === 'nrb' ? 'এনআরবি ব্যাংক' : 'এনসিসি ব্যাংক');
+const bnBank = () => {
+  const id = getBank();
+  if (id === 'nrb') return 'এনআরবি ব্যাংক';
+  if (id === 'asia') return 'ব্যাংক এশিয়া';
+  return 'এনসিসি ব্যাংক';
+};
 
 export const BOT_CALL_STATUSES: BotCallStatus[] = ['Answered', 'No Answer', 'Busy', 'Failed'];
 export const BOT_CALL_OUTCOMES: BotCallOutcome[] = [

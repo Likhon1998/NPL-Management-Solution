@@ -297,7 +297,7 @@ export function LoginPage() {
   };
 
   return (
-    <div className={cn('login-stage', bank.id === 'nrb' ? 'login-stage--nrb' : 'login-stage--ncc')}>
+    <div className={cn('login-stage', `login-stage--${bank.id}`)}>
       <div className="login-bg" aria-hidden>
         <div className="login-bg__photo" />
         <div className="login-bg__veil" />

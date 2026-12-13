@@ -26,7 +26,11 @@ import { TEMPLATE_VARIABLES } from '../../utils/template';
 import { BANKS, getBank } from '../../theme/bankTheme';
 
 const senderFallback = () => `${BANKS[getBank()].legal} Recovery`;
-const replyFallback = () => `recovery@${getBank() === 'nrb' ? 'nrbbank' : 'nccbank'}.test`;
+const replyFallback = () => {
+  const id = getBank();
+  const host = id === 'nrb' ? 'nrbbank' : id === 'asia' ? 'bankasia' : 'nccbank';
+  return `recovery@${host}.test`;
+};
 
 /* ============================================================================
  * 1. Live Preview & Test Dispatch Modal (SIMULATED)

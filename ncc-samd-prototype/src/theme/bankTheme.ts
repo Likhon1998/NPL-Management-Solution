@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Which public-site look the prototype is wearing. Persists across reloads. */
-export type BankId = 'ncc' | 'nrb';
+export type BankId = 'ncc' | 'nrb' | 'asia';
 
 const STORAGE_KEY = 'lrs.bank';
 
@@ -69,10 +69,54 @@ export const BANKS: Record<BankId, BankProfile> = {
     swift: 'NRBDBDDH',
     copyright: '2026 © Copyright @ NRB Bank PLC. All Rights Reserved',
   },
+  asia: {
+    id: 'asia',
+    short: 'Asia',
+    legal: 'Bank Asia PLC',
+    full: 'Bank Asia PLC',
+    logo: '/asia-logo.png',
+    favicon: '/asia-favicon.png',
+    logoAlt: 'Bank Asia',
+    logoWidth: 300,
+    logoHeight: 65,
+    tagline: 'For a better tomorrow',
+    division: 'Special Asset Management Division',
+    system: 'Loan Recovery & Special Asset Management System',
+    blurb:
+      'Bank Asia PLC — for a better tomorrow. An interactive prototype of the Special Asset Management system covering monitoring, recovery, legal, settlement, write-off, collateral, analytics and governance.',
+    address: ['Bank Asia Tower, 32 & 34 Kazi Nazrul Islam Avenue', 'Kawran Bazar, Dhaka-1215, Bangladesh'],
+    phone: '16205',
+    email: 'info@bankasia-bd.com',
+    swift: 'LOJDBDDH',
+    copyright: 'Copyrights © 2026 Bank Asia PLC. All rights reserved.',
+  },
 };
+
+/** Ordered format keys shown as A / B / C on the login toggle. */
+export const BANK_ORDER: BankId[] = ['ncc', 'nrb', 'asia'];
+
+const THEME_COLOR: Record<BankId, string> = {
+  ncc: '#1c3c6c',
+  nrb: '#004a90',
+  asia: '#1b498a',
+};
+
+const FORMAT_LETTER: Record<BankId, string> = {
+  ncc: 'A',
+  nrb: 'B',
+  asia: 'C',
+};
+
+export function formatLetter(id: BankId): string {
+  return FORMAT_LETTER[id];
+}
 
 let current: BankId = readStored();
 const listeners = new Set<() => void>();
+
+function isBankId(v: string | null): v is BankId {
+  return v === 'ncc' || v === 'nrb' || v === 'asia';
+}
 
 function readStored(): BankId {
   try {
@@ -82,7 +126,8 @@ function readStored(): BankId {
       localStorage.setItem(STORAGE_KEY, legacy);
       localStorage.removeItem('samd.bank');
     }
-    return localStorage.getItem(STORAGE_KEY) === 'nrb' ? 'nrb' : 'ncc';
+    const stored = localStorage.getItem(STORAGE_KEY);
+    return isBankId(stored) ? stored : 'ncc';
   } catch {
     return 'ncc';
   }
@@ -99,7 +144,7 @@ export function applyBank(bank: BankId) {
   root.dataset.bank = bank;
   const profile = BANKS[bank];
   document.title = `${profile.legal} – Loan Recovery Management`;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bank === 'nrb' ? '#004a90' : '#1c3c6c');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLOR[bank]);
   setFavicon(profile.favicon);
 }
 

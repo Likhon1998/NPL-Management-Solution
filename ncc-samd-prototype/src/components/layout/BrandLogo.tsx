@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { cn } from '../../utils/cn';
 import { useBank } from '../../theme/bankTheme';
 
-/** Header logo for the active bank format (NCC or NRB). */
+/** Header logo for the active bank format (NCC, NRB or Bank Asia). */
 export function BrandLogo({ className, to = '/' }: { className?: string; to?: string }) {
   const bank = useBank();
   return (

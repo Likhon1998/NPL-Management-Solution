@@ -2,7 +2,10 @@ import type { ReactNode } from 'react';
 import { useBank } from '../../theme/bankTheme';
 
 function useChartColors() {
-  return useBank().id === 'nrb' ? NRB_CHART_COLORS : CHART_COLORS;
+  const id = useBank().id;
+  if (id === 'nrb') return NRB_CHART_COLORS;
+  if (id === 'asia') return ASIA_CHART_COLORS;
+  return CHART_COLORS;
 }
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatBDTCompact } from '../../utils/format';
@@ -11,6 +14,9 @@ export const CHART_COLORS = ['#173a74', '#38bdf8', '#f59e0b', '#10b981', '#ef444
 
 /** NRB Bank site palette (nrbbankbd.com blues + #E31937 red) used when the NRB format is active. */
 export const NRB_CHART_COLORS = ['#004a90', '#e31937', '#0b4d80', '#0080ff', '#901d2e', '#8eb4d4', '#515151', '#03274b'];
+
+/** Bank Asia site palette (bankasia-bd.com #1b498a + coral/orange accents). */
+export const ASIA_CHART_COLORS = ['#1b498a', '#e65636', '#2162af', '#f89721', '#002a64', '#7aa3d4', '#5a5a5a', '#0e1032'];
 
 export interface Series {
   key: string;
