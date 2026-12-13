@@ -62,6 +62,7 @@ export function buildSeedData(): SeedData {
   const gateways = buildGateways();
   const commRules = enrichCommRules(buildCommRules(), gateways, templates);
   const departments = buildDepartments();
+  const org_units = buildOrgUnits();
   const recovery_configs = buildRecoveryConfigs(regions, branches, rms, loans);
 
   const branchById = new Map(branches.map((b) => [b.id, b]));
@@ -352,6 +353,7 @@ export function buildSeedData(): SeedData {
     insurance_companies: buildInsuranceCompanies(),
     reschedule_templates: buildRescheduleTemplates(),
     departments,
+    org_units,
     recovery_configs,
     unified_comm_logs: buildUnifiedCommLogs(loans, customers, enrichedReminders, m8to11.bot_call_logs, commRules, gateways),
     rescheduled_loan_inputs: [],

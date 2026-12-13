@@ -16,9 +16,6 @@ import { useToast } from '../../hooks/useToast';
 import { ageingBucket } from '../../utils/classification';
 import { formatBDT, formatDate, formatDateTime, formatNumber, timeAgo } from '../../utils/format';
 import { inMonth, MonthFilter, monthTitle, monthsFrom } from '../../components/common/MonthFilter';
-import { OverdueMonthMark, OverdueMonthStrip } from '../../components/common/OverdueMonthStrip';
-import { overdueMonthMap, overdueMonthRowClass } from '../../utils/overdueMonths';
-import { monthKey } from '../../utils/format';
 import { calculatePTPKeptRatio } from '../../services/business';
 import { getProvisionRate } from '../../services/derived';
 import { reclassify } from '../../services/loanOps';
@@ -116,7 +113,6 @@ export function LoanDetailsPage() {
   const warnings = useCollection('early_warnings');
   const audits = useCollection('audit_logs');
   const comm = useCollection('comm_logs');
-  const dpdHistory = useCollection('dpd_history');
 
   const d = useMemo(() => {
     const by = <T extends { loanId: string }>(a: T[]) => a.filter((x) => x.loanId === loanId);

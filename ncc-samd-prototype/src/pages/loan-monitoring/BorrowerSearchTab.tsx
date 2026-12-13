@@ -11,7 +11,6 @@ import { CLASSIFICATIONS } from '../../utils/classification';
 import { formatBDT, formatBDTCompact } from '../../utils/format';
 import { isLiveLoan } from '../../services/derived';
 import { loanDetailsPath } from '../../components/monitoring/links';
-import { assignedRmOptions, matchesAnyAssignedRm } from '../../utils/rmFilter';
 import { CustomersTab } from './CustomersTab';
 
 type Scope = 'all' | 'name' | 'cif' | 'account' | 'phone' | 'id';

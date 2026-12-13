@@ -1104,6 +1104,18 @@ export interface Department extends BaseEntity {
   status: ActiveStatus;
 }
 
+/** Organizational unit under a department (unit-level staff organization). */
+export interface OrgUnit extends BaseEntity {
+  code: string;
+  name: string;
+  departmentId: string;
+  regionId?: string;
+  branchId?: string;
+  headUserId?: string;
+  description: string;
+  status: ActiveStatus;
+}
+
 export interface DpdBucketRule {
   code: string;
   label: string;
@@ -1846,6 +1858,7 @@ export interface RescheduledLoanImport extends BaseEntity {
   insurance_companies: InsuranceCompany;
   reschedule_templates: RescheduleTemplate;
   departments: Department;
+  org_units: OrgUnit;
   recovery_configs: RecoveryConfig;
   unified_comm_logs: UnifiedCommLog;
   rescheduled_loan_inputs: RescheduledLoanInput;

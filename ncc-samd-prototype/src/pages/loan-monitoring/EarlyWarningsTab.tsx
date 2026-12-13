@@ -16,8 +16,6 @@ import { EARLY_WARNING_RULES, SEVERITY_ORDER } from '../../services/earlyWarning
 import { acknowledgeWarning, resolveWarning, runEarlyWarningScan } from '../../services/monitoringOps';
 import { loanDetailsPath } from '../../components/monitoring/links';
 import { toOptions } from '../../utils/options';
-import { assignedRmFilter } from '../../utils/rmFilter';
-
 type Mode = 'active' | 'resolved' | 'all';
 
 /** Early Warning Alerts: rule-based alerts raised from DPD, PTP, collateral, contact and exposure data. */

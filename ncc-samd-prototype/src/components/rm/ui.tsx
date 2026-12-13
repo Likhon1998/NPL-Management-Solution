@@ -440,7 +440,7 @@ export function MiniTable<T extends object>({
             <tr
               key={(r as { id?: string }).id ?? i}
               onClick={onRowClick ? () => onRowClick(r) : undefined}
-              className={onRowClick ? 'cursor-pointer hover:bg-slate-50' : undefined}
+              className={cn(onRowClick && 'cursor-pointer hover:bg-slate-50', rowClassName?.(r))}
             >
               {cols.map((c) => (
                 <td key={c.header} className={cn('max-w-0 truncate px-2 py-1.5', c.right && 'text-right tabular-nums')}>

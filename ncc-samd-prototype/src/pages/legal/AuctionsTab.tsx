@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Ban, CalendarClock, Coins, Eye, Gavel, Hammer, MoreHorizontal, Newspaper, Plus, Send, Undo2, Wallet } from 'lucide-react';
+import { describeStepBack } from '../../services/workflowBack';
 import type { Auction } from '../../types';
 import { DataTable, type Column, type FilterDef } from '../../components/tables/DataTable';
 import { DetailDrawer, DetailGrid } from '../../components/modals/DetailDrawer';
@@ -86,6 +87,7 @@ export function AuctionManager({ caseId }: { caseId?: string }) {
           { label: 'Postpone', icon: <Send size={15} />, hidden: !(a.status === 'Planned' || a.status === 'Notice Published'), onClick: () => setDialog({ kind: 'postpone', a }) },
           { label: 'Add auction-related cost', icon: <Coins size={15} />, onClick: () => setDialog({ kind: 'cost', a }) },
           { label: 'Cancel auction', icon: <Ban size={15} />, danger: true, hidden: !open, onClick: () => setDialog({ kind: 'cancel', a }) },
+          { label: 'Step back one stage', icon: <Undo2 size={15} />, hidden: !describeStepBack('auction', a.id), onClick: () => void stepBack('auction', a.id, a.auctionNo) },
         ]}
         trigger={({ toggle, ref }) => <button ref={ref} className="btn-icon" aria-label={`Actions for ${a.auctionNo}`} onClick={toggle}><MoreHorizontal size={16} /></button>}
       />

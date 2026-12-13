@@ -7,6 +7,7 @@ import { RolesTab } from './RolesTab';
 import { RegionsTab } from './RegionsTab';
 import { BranchesTab } from './BranchesTab';
 import { DepartmentsTab } from './DepartmentsTab';
+import { UnitsTab } from './UnitsTab';
 import { RecoveryConfigTab } from './RecoveryConfigTab';
 import { UserActivityTab } from './UserActivityTab';
 import { DataToolsTab } from './DataToolsTab';
@@ -17,6 +18,7 @@ export function AdministrationPage() {
   const branches = useCollection('branches');
   const regions = useCollection('regions');
   const departments = useCollection('departments');
+  const units = useCollection('org_units');
   const sessions = useCollection('sessions');
   return (
     <ModulePage moduleKey="administration">
@@ -27,6 +29,7 @@ export function AdministrationPage() {
           { key: 'branches', label: 'Branch Management', icon: Building2, count: branches.length },
           { key: 'regions', label: 'Region Management', icon: MapPinned, count: regions.length },
           { key: 'departments', label: 'Department Management', icon: GitBranch, count: departments.length },
+          { key: 'units', label: 'Unit Management', icon: Layers, count: units.length },
           { key: 'recovery-config', label: 'Recovery Configuration', icon: SlidersHorizontal },
           { key: 'activity', label: 'User Activity', icon: Activity, count: sessions.filter((s) => s.status === 'Active').length },
           { key: 'data', label: 'Data Tools', icon: Database },
@@ -37,6 +40,7 @@ export function AdministrationPage() {
           branches: <BranchesTab />,
           regions: <RegionsTab />,
           departments: <DepartmentsTab />,
+          units: <UnitsTab />,
           'recovery-config': <RecoveryConfigTab />,
           activity: <UserActivityTab />,
           data: <DataToolsTab />,

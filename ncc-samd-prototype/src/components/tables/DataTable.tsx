@@ -136,9 +136,15 @@ export function DataTable<T extends { id: string }>({
         const fv = filterValues[f.key];
         if (fv && (f.match ? !f.match(row, fv) : f.accessor(row) !== fv)) return false;
       }
+      if (dateFilter && !inRange(dateFilter.accessor(row), range)) return false;
+      if (monthFilter && !inMonth(monthFilter.accessor(row), month)) return false;
+      if (q) {
+        const hay = (searchText ? searchText(row) : columnsResolved.map((c) => String(valueOf(c, row) ?? '')).join(' ')).toLowerCase();
+        if (!hay.includes(q) && (searchText || !row.id.toLowerCase().includes(q))) return false;
+      }
       return true;
     });
-  }, [data, columnsResolved, filters, filterValues, range, query, dateFilter, searchText]);
+  }, [data, columnsResolved, filters, filterValues, range, month, query, dateFilter, monthFilter, searchText]);
 
   const sorted = useMemo(() => {
     if (!sort) return filtered;
@@ -169,11 +175,12 @@ export function DataTable<T extends { id: string }>({
     setSort((s) => (s?.key === key ? (s.dir === 'asc' ? { key, dir: 'desc' } : null) : { key, dir: 'asc' }));
   };
 
-  const hasActiveFilters = !!query || Object.values(filterValues).some(Boolean) || !!range.from || !!range.to;
+  const hasActiveFilters = !!query || Object.values(filterValues).some(Boolean) || !!range.from || !!range.to || !!month;
   const clearAll = () => {
     setQuery('');
     setFilterValues({});
     setRange({ from: '', to: '' });
+    setMonth('');
     setPage(1);
   };
 
@@ -201,6 +208,17 @@ export function DataTable<T extends { id: string }>({
             />
           ))}
           {dateFilter && <DateRangeFilter label={dateFilter.label} value={range} onChange={(r) => { setRange(r); setPage(1); }} />}
+          {monthFilter && (
+            <MonthFilter
+              label={monthFilter.label}
+              value={month}
+              months={monthOptions}
+              onChange={(v) => {
+                setMonth(v);
+                setPage(1);
+              }}
+            />
+          )}
           {hasActiveFilters && (
             <button className="btn btn-ghost btn-sm" onClick={clearAll}>
               <Filter size={13} /> Reset

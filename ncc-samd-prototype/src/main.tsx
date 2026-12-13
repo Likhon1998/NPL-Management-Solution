@@ -17,6 +17,7 @@ applyStoredBank();
 try {
   // 1. Validate LocalStorage and seed fictional sample data only for collections that do not exist yet.
   initializeDatabase();
+  sanitizeAuditSecrets();
   // 2. Keep loan-derived fields (recovery status, collateral summary, balances) in sync whenever related records change.
   registerLoanHooks();
   // 3. DPD moves with the calendar: re-derive overdue / DPD / classification once per day (and on first load).

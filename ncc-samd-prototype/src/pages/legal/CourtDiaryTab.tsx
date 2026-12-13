@@ -16,9 +16,8 @@ import { toOptions } from '../../utils/options';
 import { cn } from '../../utils/cn';
 import { DiaryEntryModal, HearingModal } from './LegalModals';
 import type { LegalCase } from '../../types';
-import { assignedRmFilter, assignedRmOptions, matchesAssignedRm } from '../../utils/rmFilter';
+import { assignedRmFilter } from '../../utils/rmFilter';
 import { useRefs } from '../../hooks/useData';
-import { SearchableSelect } from '../../components/common/SearchableSelect';
 
 type Row = CourtDiaryEntry & { caseNo: string; borrower: string; court: string; lawyerName: string };
 const STATUS_STYLE: Record<string, string> = {

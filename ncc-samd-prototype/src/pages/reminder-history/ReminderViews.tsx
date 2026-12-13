@@ -449,7 +449,6 @@ export function PerBorrowerReminderView({
   onInspect: (r: Reminder) => void;
 }) {
   const toast = useToast();
-  const rms = useCollection('rms');
   const customersWithRem = useMemo(() => {
     const ids = new Set(reminders.map((r) => r.customerId));
     return customers.filter((c) => ids.has(c.id));

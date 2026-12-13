@@ -15,7 +15,6 @@ import {
   Printer,
   Send,
   ShieldCheck,
-  Undo2,
   XCircle,
 } from 'lucide-react';
 import type { Settlement } from '../../types';
@@ -75,6 +74,8 @@ export function SettlementPage() {
   const loans = useVisibleLoans();
   const customers = useVisibleCustomers();
   const refs = useRefs();
+  const { can } = useAuth();
+  const confirm = useConfirm();
   const toast = useToast();
   const [, setSearchParams] = useSearchParams();
 

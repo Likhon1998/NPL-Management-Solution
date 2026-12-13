@@ -14,7 +14,6 @@ import { addDays, addMonths, formatBDT, formatDate, monthLabel, todayISO } from 
 import { buildSnapIndex, snapshotAsOf } from '../../services/monitoring';
 import { isLiveLoan } from '../../services/derived';
 import { loanDetailsPath } from '../../components/monitoring/links';
-import { assignedRmFilter } from '../../utils/rmFilter';
 import { DpdHistoryPanel } from './DpdHistoryPanel';
 
 interface Move {

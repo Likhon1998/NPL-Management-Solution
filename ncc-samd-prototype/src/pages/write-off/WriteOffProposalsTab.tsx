@@ -8,11 +8,13 @@ import type { FieldDef } from '../../components/forms/types';
 import { useCollection, useRefs } from '../../hooks/useData';
 import { useAuth } from '../../hooks/useAuth';
 import { useConfirm } from '../../hooks/useConfirm';
+import { useStepBack } from '../../hooks/useStepBack';
 import { useToast } from '../../hooks/useToast';
 import { pushNotification } from '../../services/repository';
 import { getAll, getItem } from '../../services/storage';
 import { calculateWriteOffRecovery } from '../../services/business';
 import { getParamNumber, getParamValue, getProvisionRate } from '../../services/derived';
+import { describeStepBack } from '../../services/workflowBack';
 import { advanceWriteOffStatus, executeWriteOffAccount } from '../../services/writeOffOps';
 import { formatBDT, formatDate, todayISO } from '../../utils/format';
 import { loanOptions, toOptions } from '../../utils/options';
@@ -47,6 +49,7 @@ const fields: FieldDef[] = [
 export function WriteOffProposalsTab() {
   const refs = useRefs();
   const confirm = useConfirm();
+  const stepBack = useStepBack();
   const toast = useToast();
   const { user, can } = useAuth();
   const actor = user?.name ?? 'User';
@@ -272,9 +275,6 @@ export function WriteOffProposalsTab() {
           },
         },
         {
-          label: 'Re-open as proposal',
-          icon: <RotateCcw size={15} />,
-          hidden: (w) => w.status !== 'Rejected',
           label: 'Step back one stage',
           icon: <Undo2 size={15} />,
           hidden: (w) => !describeStepBack('writeOff', w.id),
@@ -282,6 +282,9 @@ export function WriteOffProposalsTab() {
           onClick: (w) => void stepBack('writeOff', w.id, w.id),
         },
         {
+          label: 'Re-open as proposal',
+          icon: <RotateCcw size={15} />,
+          hidden: (w) => w.status !== 'Rejected',
           disabledReason: () => (!canPropose ? 'Requires Create or Edit on Write-Off' : undefined),
           onClick: async (w) => {
             if (!canPropose) return toast.error('Not allowed', 'Requires Create or Edit on Write-Off');

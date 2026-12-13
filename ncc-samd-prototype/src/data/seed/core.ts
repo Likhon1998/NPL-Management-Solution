@@ -141,6 +141,28 @@ const RM_DATA: [string, number, string, string, number][] = [
 /** User numbering: 1 admin, 2-3 head office, 4-7 supervisors, 8-10 legal, 11-12 auditors, 13-24 RMs. */
 export const USER_NO = { admin: 1, head: 2, headOffice2: 3, supervisors: [4, 5, 6, 7], legal: [8, 9, 10], auditors: [11, 12], rmFirst: 13 } as const;
 
+/** Map seed users onto the 12 organizational units defined in buildOrgUnits(). */
+function unitNoForUser(userIndex: number, _roleNo: number, deptNo: number): number {
+  const userNo = userIndex + 1;
+  // Prefer the unit whose headUserId points at this user (see buildOrgUnits).
+  const byHead: Record<number, number> = {
+    1: 12,
+    2: 1,
+    3: 2,
+    4: 4,
+    5: 5,
+    7: 6,
+    8: 7,
+    9: 8,
+    11: 11,
+    13: 3,
+  };
+  if (byHead[userNo]) return byHead[userNo];
+  // Fallback: first unit under the user's department.
+  const byDept: Record<number, number> = { 1: 1, 2: 3, 3: 5, 4: 7, 5: 9, 6: 10, 7: 11, 8: 12 };
+  return byDept[deptNo] ?? 12;
+}
+
 export function buildUsers(): User[] {
   // [name, username, designation, roleNo, branchNo, status, employeeId, deptNo]
   const defs: [string, string, string, number, number, User['status'], string, number][] = [
